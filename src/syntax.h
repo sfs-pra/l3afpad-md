@@ -22,5 +22,6 @@
 
 void syntax_init(GtkWidget *view);
 void syntax_set_filename(const gchar *filename);
+void syntax_set_enabled(gboolean on);
 
 #endif /* _SYNTAX_H */

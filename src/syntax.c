@@ -39,6 +39,7 @@ static GArray *states;                    /* gint per line */
 static gint dirty_from = -1, dirty_to = -1; /* lines that must be redone */
 static guint idle_id;
 static gboolean removing;                 /* our own tag removal in progress */
+static gboolean enabled = TRUE;           /* Options -> Syntax Highlight */
 
 static void remove_our_tags(GtkTextIter *start, GtkTextIter *end)
 {
@@ -196,7 +197,9 @@ void syntax_set_filename(const gchar *filename)
 	if (!buffer)
 		return;
 	gtk_text_buffer_get_start_iter(buffer, &start);
-	if (new_lang == HL_LANG_NONE) {
+	if (!enabled)
+		new_lang = HL_LANG_NONE;
+	else if (new_lang == HL_LANG_NONE) {
 		gchar *first;
 		end = start;
 		gtk_text_iter_forward_to_line_end(&end);
@@ -216,4 +219,11 @@ void syntax_set_filename(const gchar *filename)
 	g_array_set_size(states, 0);
 	dirty_from = dirty_to = -1;
 	mark_dirty(0, gtk_text_buffer_get_line_count(buffer) - 1);
+}
+
+/* Options -> Syntax Highlight. */
+void syntax_set_enabled(gboolean on)
+{
+	enabled = on;
+	syntax_set_filename(pub->fi->filename);
 }

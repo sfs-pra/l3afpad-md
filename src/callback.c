@@ -272,6 +272,14 @@ void on_option_line_numbers(void)
 	show_line_numbers(pub->mw->view, state);
 }
 
+void on_option_syntax_highlight(void)
+{
+	gboolean state;
+	state = gtk_toggle_action_get_active(
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/SyntaxHighlight")));
+	syntax_set_enabled(state);
+}
+
 void on_option_always_on_top(void)
 {
 	static gboolean flag = FALSE;

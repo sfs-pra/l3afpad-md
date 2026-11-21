@@ -40,6 +40,7 @@ typedef struct {
 	guint autosavetimer;
 	gboolean autosavesamedir;
 	guint autosaveimmediatechanges;
+	gboolean syntaxhighlight;
 } Conf;
 
 static void load_config_file(Conf *conf)
@@ -84,6 +85,8 @@ static void load_config_file(Conf *conf)
 			conf->autosavesamedir = atoi(buf);
 			fgets(buf, sizeof(buf), fp);
 			conf->autosaveimmediatechanges = atoi(buf) > 0 ? atoi(buf) : 150;
+			if (fgets(buf, sizeof(buf), fp)) /* missing in config files before syntax highlighting */
+				conf->syntaxhighlight = atoi(buf);
 		}
 		g_strfreev(num);
 	}
@@ -97,7 +100,7 @@ void save_config_file(void)
 	gint width, height, tabwidth;
 	guint autosavetimer, autosaveimmediatechanges;
 	gchar *fontname;
-	gboolean wordwrap, linenumbers, autoindent, autosave, autosavesamedir, focussave;
+	gboolean wordwrap, linenumbers, autoindent, autosave, autosavesamedir, focussave, syntaxhighlight;
 
 	gtk_window_get_size(GTK_WINDOW(pub->mw->window), &width, &height);
 	{
@@ -115,6 +118,9 @@ void save_config_file(void)
 	autoindent = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
 			"/M/Options/AutoIndent")));
+	syntaxhighlight = gtk_toggle_action_get_active(
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
+			"/M/Options/SyntaxHighlight")));
 	focussave = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
 			"/M/Options/SaveOnFocus")));
@@ -155,6 +161,7 @@ void save_config_file(void)
 	fprintf(fp, "%u\n", autosavetimer);
 	fprintf(fp, "%d\n", autosavesamedir);
 	fprintf(fp, "%u\n", autosaveimmediatechanges);
+	fprintf(fp, "%d\n", syntaxhighlight);
 	fclose(fp);
 
 	g_free(fontname);
@@ -274,6 +281,7 @@ gint main(gint argc, gchar **argv)
 	conf->autosavetimer = 10000;
 	conf->autosavesamedir = FALSE;
 	conf->autosaveimmediatechanges = 150;
+	conf->syntaxhighlight = TRUE;
 
 	load_config_file(conf);
 
@@ -288,6 +296,10 @@ gint main(gint argc, gchar **argv)
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(
 		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Options/LineNumbers")),
 		conf->linenumbers);
+	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(
+		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Options/SyntaxHighlight")),
+		conf->syntaxhighlight);
+	syntax_set_enabled(conf->syntaxhighlight);
 	indent_set_default_tab_width(conf->tabwidth);
 	indent_refresh_tab_width(pub->mw->view);
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(

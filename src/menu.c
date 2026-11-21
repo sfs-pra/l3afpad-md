@@ -60,6 +60,7 @@ static GtkToggleActionEntry toggle_entries[] =
 {
 	{ "WordWrap", NULL, N_("_Word Wrap"), NULL, NULL, G_CALLBACK (on_option_word_wrap), FALSE },
 	{ "LineNumbers", NULL, N_("_Line Numbers"), NULL, NULL, G_CALLBACK (on_option_line_numbers), FALSE },
+	{ "SyntaxHighlight", NULL, N_("S_yntax Highlight"), NULL, NULL, G_CALLBACK (on_option_syntax_highlight), FALSE },
 	{ "AutoIndent", NULL, N_("_Auto Indent"), NULL, NULL, G_CALLBACK (on_option_auto_indent), FALSE },
 	{ "AutoSave", NULL, N_("Auto Save"), NULL, NULL, G_CALLBACK (on_option_auto_save), FALSE },
 	{ "AutoSaveSameDir", NULL, N_("Auto Save Same Dir"), NULL, NULL, G_CALLBACK (on_option_auto_save_same_dir), FALSE },
@@ -110,6 +111,7 @@ static const gchar *ui_info =
 "      <menuitem action='Font'/>"
 "      <menuitem action='WordWrap'/>"
 "      <menuitem action='LineNumbers'/>"
+"      <menuitem action='SyntaxHighlight'/>"
 "      <separator/>"
 "      <menuitem action='AutoIndent'/>"
 "      <separator/>"
