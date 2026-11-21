@@ -40,6 +40,8 @@ static gint dirty_from = -1, dirty_to = -1; /* lines that must be redone */
 static guint idle_id;
 static gboolean removing;                 /* our own tag removal in progress */
 static gboolean enabled = TRUE;           /* Options -> Syntax Highlight */
+static gboolean mc_colors;                /* Options -> mc Colors */
+static GtkWidget *text_view;
 
 static void remove_our_tags(GtkTextIter *start, GtkTextIter *end)
 {
@@ -165,27 +167,74 @@ static void cb_remove_tag(GtkTextBuffer *buf, GtkTextTag *tag)
 			mark_dirty(0, gtk_text_buffer_get_line_count(buffer) - 1);
 }
 
-void syntax_init(GtkWidget *view)
+/* Colors of the tags for the current language and color scheme. */
+static void apply_palette(void)
 {
 	/* Atom One Light on light themes, base16-ocean (as in TermMark and leaf) on dark ones */
 	static const gchar *light[] = {NULL, "#a626a4", "#50a14f", "#a0a1a7", "#986801", "#e45649", "#4078f2"};
 	static const gchar *dark[] = {NULL, "#b48ead", "#a3be8c", "#65737e", "#d08770", "#bf616a", "#8fa1b3"};
+	/* mc's default skin and syntax files, in the VGA palette */
+	const gchar *mc[] = {NULL, "#ffff55", "#00aa00", "#aa5500", "#55ff55", "#55ff55", "#00aaaa"};
 	const gchar **colors;
 	GdkRGBA fg;
 	gint kind;
 
+	if (mc_colors) {
+		colors = mc;
+		if (lang == HL_LANG_C)
+			mc[HL_NUMBER] = NULL;          /* mc leaves C numbers in the text color */
+		if (lang == HL_LANG_YAML || lang == HL_LANG_INI)
+			mc[HL_NAME] = "#ffff55";       /* keys and sections are yellow */
+		if (lang == HL_LANG_JSON)
+			mc[HL_NAME] = "#00aa00";       /* keys are strings */
+		if (lang != HL_LANG_SH)
+			mc[HL_FUNCTION] = NULL;        /* only shell commands are colored */
+	} else {
+		gtk_style_context_get_color(gtk_widget_get_style_context(text_view), GTK_STATE_FLAG_NORMAL, &fg);
+		colors = 0.299 * fg.red + 0.587 * fg.green + 0.114 * fg.blue > 0.5 ? dark : light;
+	}
+	for (kind = HL_KEYWORD; kind <= HL_FUNCTION; kind++)
+		g_object_set(G_OBJECT(tags[kind]), "foreground", colors[kind],
+			"style", kind == HL_COMMENT && !mc_colors ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL, NULL);
+}
+
+void syntax_init(GtkWidget *view)
+{
+	gint kind;
+
+	text_view = view;
 	buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
 	states = g_array_new(FALSE, TRUE, sizeof(gint));
-
-	gtk_style_context_get_color(gtk_widget_get_style_context(view), GTK_STATE_FLAG_NORMAL, &fg);
-	colors = 0.299 * fg.red + 0.587 * fg.green + 0.114 * fg.blue > 0.5 ? dark : light;
 	for (kind = HL_KEYWORD; kind <= HL_FUNCTION; kind++)
-		tags[kind] = gtk_text_buffer_create_tag(buffer, NULL, "foreground", colors[kind],
-			kind == HL_COMMENT ? "style" : NULL, PANGO_STYLE_ITALIC, NULL);
+		tags[kind] = gtk_text_buffer_create_tag(buffer, NULL, NULL);
+	syntax_set_mc_colors(mc_colors); /* the option may have been read before */
 
 	g_signal_connect_after(G_OBJECT(buffer), "insert-text", G_CALLBACK(cb_insert_text), NULL);
 	g_signal_connect(G_OBJECT(buffer), "delete-range", G_CALLBACK(cb_delete_range), NULL);
 	g_signal_connect(G_OBJECT(buffer), "remove-tag", G_CALLBACK(cb_remove_tag), NULL);
+}
+
+/* Options -> mc Colors: the text area in Midnight Commander's editor colors, whatever the theme. */
+void syntax_set_mc_colors(gboolean on)
+{
+	static GtkCssProvider *css;
+	GtkStyleContext *context;
+
+	mc_colors = on;
+	if (!text_view)
+		return;
+	if (!css) {
+		css = gtk_css_provider_new();
+		gtk_css_provider_load_from_data(css,
+			"textview text, textview border { background-color: #0000aa; color: #aaaaaa; caret-color: #ffffff; }"
+			"textview text selection { background-color: #00aaaa; color: #000000; }", -1, NULL);
+	}
+	context = gtk_widget_get_style_context(text_view);
+	if (on)
+		gtk_style_context_add_provider(context, GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	else
+		gtk_style_context_remove_provider(context, GTK_STYLE_PROVIDER(css));
+	apply_palette();
 }
 
 /* Language from the file name, else from a "#!" first line. Redoes everything when it changes. */
@@ -214,6 +263,7 @@ void syntax_set_filename(const gchar *filename)
 		return;
 
 	lang = new_lang;
+	apply_palette(); /* the mc colors differ a little per language */
 	gtk_text_buffer_get_bounds(buffer, &start, &end);
 	remove_our_tags(&start, &end);
 	g_array_set_size(states, 0);

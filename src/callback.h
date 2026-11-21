@@ -45,6 +45,7 @@ void on_option_font(void);
 void on_option_word_wrap(void);
 void on_option_line_numbers(void);
 void on_option_syntax_highlight(void);
+void on_option_mc_colors(void);
 void on_option_always_on_top(void);
 void on_option_auto_indent(void);
 void on_option_auto_save(void);

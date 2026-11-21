@@ -54,7 +54,10 @@ Features
   * Printing
   * Syntax highlighting by file extension (or "#!" line) for sh, C/C++,
     Python, JavaScript/TypeScript, JSON, YAML and INI/.conf/.desktop;
-    colors follow a light or dark GTK theme
+    colors follow a light or dark GTK theme; Options -> Syntax Highlight
+    turns it off
+  * Options -> Midnight Commander Colors: the text area in mcedit's colors
+    (blue background, mc syntax colors), whatever the GTK theme
   * Recent files, kept in GTK's recent files list
 
 
