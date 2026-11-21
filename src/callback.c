@@ -324,7 +324,7 @@ void on_option_auto_save_chars(void)
 		"gtk-cancel", GTK_RESPONSE_CANCEL,
 		NULL);
 	gtk_container_set_border_width(GTK_CONTAINER(dialog), 4);
-	button = gtk_button_new_with_label(_("_OK"));
+	button = gtk_button_new_with_mnemonic(_("_OK"));
 	gtk_widget_set_can_default(button, TRUE);
 	gtk_dialog_add_action_widget(GTK_DIALOG(dialog), button, GTK_RESPONSE_OK);
 	table = gtk_table_new(1, 2, FALSE);
@@ -371,7 +371,7 @@ void on_option_auto_save_seconds(void)
 		"gtk-cancel", GTK_RESPONSE_CANCEL,
 		NULL);
 	gtk_container_set_border_width(GTK_CONTAINER(dialog), 4);
-	button = gtk_button_new_with_label(_("_OK"));
+	button = gtk_button_new_with_mnemonic(_("_OK"));
 	gtk_widget_set_can_default(button, TRUE);
 	gtk_dialog_add_action_widget(GTK_DIALOG(dialog), button, GTK_RESPONSE_OK);
 	table = gtk_table_new(1, 2, FALSE);
