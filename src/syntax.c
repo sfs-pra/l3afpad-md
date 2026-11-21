@@ -187,15 +187,23 @@ static void apply_palette(void)
 			mc[HL_NAME] = "#ffff55";       /* keys and sections are yellow */
 		if (lang == HL_LANG_JSON)
 			mc[HL_NAME] = "#00aa00";       /* keys are strings */
-		if (lang != HL_LANG_SH)
+		if (lang != HL_LANG_SH && lang != HL_LANG_MARKDOWN)
 			mc[HL_FUNCTION] = NULL;        /* only shell commands are colored */
+		if (lang == HL_LANG_MARKDOWN) {    /* as mc's markdown.syntax */
+			mc[HL_KEYWORD] = "#ff5555";    /* headings */
+			mc[HL_STRING] = "#00aaaa";     /* code */
+			mc[HL_NAME] = "#ffffff";       /* emphasis */
+			mc[HL_FUNCTION] = mc[HL_COMMENT] = "#ffff55"; /* links */
+			mc[HL_NUMBER] = "#00aa00";     /* quote and list markers */
+		}
 	} else {
 		gtk_style_context_get_color(gtk_widget_get_style_context(text_view), GTK_STATE_FLAG_NORMAL, &fg);
 		colors = 0.299 * fg.red + 0.587 * fg.green + 0.114 * fg.blue > 0.5 ? dark : light;
 	}
 	for (kind = HL_KEYWORD; kind <= HL_FUNCTION; kind++)
 		g_object_set(G_OBJECT(tags[kind]), "foreground", colors[kind],
-			"style", kind == HL_COMMENT && !mc_colors ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL, NULL);
+			"style", kind == HL_COMMENT && !mc_colors ? PANGO_STYLE_ITALIC : PANGO_STYLE_NORMAL,
+			"weight", kind == HL_KEYWORD && lang == HL_LANG_MARKDOWN ? PANGO_WEIGHT_BOLD : PANGO_WEIGHT_NORMAL, NULL);
 }
 
 void syntax_init(GtkWidget *view)

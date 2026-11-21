@@ -5,7 +5,8 @@
 #include <string.h>
 
 /* Values of *state between lines. */
-enum { IN_CODE = 0, IN_BLOCK_COMMENT, IN_TRIPLE_DOUBLE, IN_TRIPLE_SINGLE, IN_TEMPLATE };
+enum { IN_CODE = 0, IN_BLOCK_COMMENT, IN_TRIPLE_DOUBLE, IN_TRIPLE_SINGLE, IN_TEMPLATE,
+       IN_MD_FENCE_BACKTICK, IN_MD_FENCE_TILDE, IN_MD_HTML_COMMENT };
 
 static const char *const sh_words[] = {
     "if", "then", "else", "elif", "fi", "for", "while", "until", "do", "done", "case", "esac",
@@ -106,6 +107,194 @@ static void ini_line(const char *line, size_t len, out_t *out) {
     }
 }
 
+/* Markdown spans inside a line: code, emphasis, links, autolinks, HTML, table pipes. */
+static void md_inline(const char *line, size_t len, size_t i, int *state, out_t *out) {
+    while (i < len) {
+        const char c = line[i];
+        const char prev = i > 0 ? line[i - 1] : ' ';
+        size_t j, k, run;
+
+        if (c == '\\' && i + 1 < len) { /* escaped character */
+            i += 2;
+            continue;
+        }
+        if (c == '`') { /* code span: closed by a run of the same length */
+            for (run = i; run < len && line[run] == '`'; ++run) {}
+            for (j = run; j < len;) {
+                if (line[j] != '`') { ++j; continue; }
+                for (k = j; k < len && line[k] == '`'; ++k) {}
+                if (k - j == run - i) break;
+                j = k;
+            }
+            if (j < len) {
+                emit(out, i, j + (run - i), HL_STRING);
+                i = j + (run - i);
+            } else {
+                i = run;
+            }
+            continue;
+        }
+        if (c == '<' && i + 3 < len && memcmp(line + i, "<!--", 4) == 0) {
+            j = find(line, len, i + 4, "-->");
+            emit(out, i, j < len ? j + 3 : len, HL_COMMENT);
+            if (j >= len) {
+                *state = IN_MD_HTML_COMMENT;
+                return;
+            }
+            i = j + 3;
+            continue;
+        }
+        if (c == '<' && i + 1 < len && (isalpha((unsigned char)line[i + 1]) || line[i + 1] == '/')) {
+            for (j = i + 1; j < len && line[j] != '>' && line[j] != ' ' && line[j] != '<'; ++j) {}
+            if (j < len && line[j] == '>' && (memchr(line + i, ':', j - i) || memchr(line + i, '@', j - i))) {
+                emit(out, i, j + 1, HL_FUNCTION); /* autolink <https://...> */
+                i = j + 1;
+                continue;
+            }
+            for (j = i + 1; j < len && line[j] != '>'; ++j) {}
+            if (j < len) {
+                emit(out, i, j + 1, HL_COMMENT); /* HTML tag */
+                i = j + 1;
+                continue;
+            }
+        }
+        if (c == '[' || (c == '!' && i + 1 < len && line[i + 1] == '[')) { /* links and images */
+            size_t open = c == '!' ? i + 1 : i, depth = 0;
+            for (j = open; j < len; ++j) {
+                if (line[j] == '\\') ++j;
+                else if (line[j] == '[') ++depth;
+                else if (line[j] == ']' && --depth == 0) break;
+            }
+            if (j < len && j + 1 < len && line[j + 1] == '(') {
+                for (k = j + 2; k < len && line[k] != ')'; ++k) {}
+                if (k < len) {
+                    emit(out, i, j + 1, HL_FUNCTION);
+                    emit(out, j + 1, k + 1, HL_COMMENT);
+                    i = k + 1;
+                    continue;
+                }
+            }
+            if (j < len && (line[open + 1] == '^' || (j + 1 < len && line[j + 1] == '['))) {
+                if (j + 1 < len && line[j + 1] == '[') /* [text][ref] */
+                    for (j = j + 1; j < len && line[j] != ']'; ++j) {}
+                if (j < len) {
+                    emit(out, i, j + 1, HL_FUNCTION); /* reference link or footnote [^1] */
+                    i = j + 1;
+                    continue;
+                }
+            }
+        }
+        if (c == '*' || c == '_' || c == '~') { /* emphasis, strong, strikethrough */
+            for (run = i; run < len && line[run] == c && run - i < 3; ++run) {}
+            const size_t n = run - i;
+            const int intraword = c == '_' && is_ident(prev);
+            if (!intraword && run < len && line[run] != ' ' && (c != '~' || n == 2)) {
+                for (j = run + 1; j + n <= len; ++j) {
+                    if (memcmp(line + j, line + i, n) == 0 && line[j - 1] != ' '
+                        && (c != '_' || j + n >= len || !is_ident(line[j + n]))) {
+                        emit(out, i, j + n, HL_NAME);
+                        break;
+                    }
+                }
+                if (j + n <= len) {
+                    i = j + n;
+                    continue;
+                }
+            }
+            i = run;
+            continue;
+        }
+        if (c == '|')
+            emit(out, i, i + 1, HL_NUMBER); /* table pipe */
+        ++i;
+    }
+}
+
+/* Markdown, one line: block markers first, then the spans. */
+static void md_line(const char *line, size_t len, int *state, out_t *out) {
+    size_t s = 0, i, j;
+    int listed = 0;
+
+    while (s < len && s < 3 && line[s] == ' ') ++s;
+    if (*state == IN_MD_FENCE_BACKTICK || *state == IN_MD_FENCE_TILDE) {
+        const char fence = *state == IN_MD_FENCE_BACKTICK ? '`' : '~';
+        for (j = s; j < len && line[j] == fence; ++j) {}
+        emit(out, 0, len, HL_STRING);
+        if (j - s >= 3 && skip_space(line, len, j) == len) *state = IN_CODE;
+        return;
+    }
+    if (*state == IN_MD_HTML_COMMENT) {
+        j = find(line, len, 0, "-->");
+        emit(out, 0, j < len ? j + 3 : len, HL_COMMENT);
+        if (j >= len) return;
+        *state = IN_CODE;
+        md_inline(line, len, j + 3, state, out);
+        return;
+    }
+    if (s + 2 < len && (line[s] == '`' || line[s] == '~') && line[s + 1] == line[s] && line[s + 2] == line[s]) {
+        emit(out, 0, len, HL_STRING);
+        *state = line[s] == '`' ? IN_MD_FENCE_BACKTICK : IN_MD_FENCE_TILDE;
+        return;
+    }
+    for (j = s; j < len && line[j] == '#' && j - s < 7; ++j) {}
+    if (j > s && j - s <= 6 && (j == len || line[j] == ' ' || line[j] == '\t')) {
+        emit(out, s, len, HL_KEYWORD); /* # Heading */
+        return;
+    }
+    if (s < len && strchr("-*_=", line[s])) { /* rule, or the underline of a heading */
+        size_t marks = 0;
+        for (j = s; j < len && (line[j] == line[s] || line[j] == ' ' || line[j] == '\t'); ++j)
+            if (line[j] == line[s]) ++marks;
+        if (j == len && (marks >= 3 || (line[s] == '=' && marks >= 1))) {
+            emit(out, s, len, line[s] == '=' ? HL_KEYWORD : HL_NUMBER);
+            return;
+        }
+    }
+    if (s < len && (line[s] == '|' || line[s] == ':' || line[s] == '-')) { /* table separator row */
+        int pipe = 0, dash = 0;
+        for (j = s; j < len && strchr("|:- \t", line[j]); ++j) {
+            pipe |= line[j] == '|';
+            dash |= line[j] == '-';
+        }
+        if (j == len && pipe && dash) {
+            emit(out, s, len, HL_NUMBER);
+            return;
+        }
+    }
+    if (s < len && line[s] == '[') { /* [label]: https://... */
+        j = find(line, len, s, "]:");
+        if (j < len && line[s + 1] != '^') {
+            emit(out, s, j + 2, HL_FUNCTION);
+            emit(out, j + 2, len, HL_COMMENT);
+            return;
+        }
+    }
+    i = s;
+    while (i < len && line[i] == '>') { /* quote markers */
+        emit(out, i, i + 1, HL_NUMBER);
+        i = skip_space(line, len, i + 1);
+    }
+    for (j = i; j < len && (line[j] == ' ' || line[j] == '\t'); ++j) {}
+    if (j + 1 < len && strchr("-*+", line[j]) && line[j + 1] == ' ') { /* - item */
+        emit(out, j, j + 1, HL_NUMBER);
+        i = j + 2;
+        listed = 1;
+    } else {
+        size_t d = j;
+        while (d < len && isdigit((unsigned char)line[d]) && d - j < 9) ++d;
+        if (d > j && d + 1 < len && (line[d] == '.' || line[d] == ')') && line[d + 1] == ' ') { /* 1. item */
+            emit(out, j, d + 1, HL_NUMBER);
+            i = d + 2;
+            listed = 1;
+        }
+    }
+    if (listed && i + 3 < len && line[i] == '[' && strchr(" xX", line[i + 1]) && line[i + 2] == ']' && line[i + 3] == ' ') {
+        emit(out, i, i + 3, HL_NUMBER); /* [ ] task */
+        i += 4;
+    }
+    md_inline(line, len, i, state, out);
+}
+
 size_t hl_line(hl_lang lang, const char *line, size_t len, int *state, hl_span *spans, size_t max_spans) {
     out_t out = {spans, max_spans, 0};
     size_t i = 0;
@@ -115,6 +304,10 @@ size_t hl_line(hl_lang lang, const char *line, size_t len, int *state, hl_span *
     if (lang == HL_LANG_NONE) return 0;
     if (lang == HL_LANG_INI) {
         ini_line(line, len, &out);
+        return out.count;
+    }
+    if (lang == HL_LANG_MARKDOWN) {
+        md_line(line, len, state, &out);
         return out.count;
     }
 
@@ -305,6 +498,8 @@ hl_lang hl_lang_from_name(const char *name) {
         {"yaml", HL_LANG_YAML}, {"yml", HL_LANG_YAML},
         {"ini", HL_LANG_INI}, {"conf", HL_LANG_INI}, {"cfg", HL_LANG_INI}, {"toml", HL_LANG_INI},
         {"desktop", HL_LANG_INI}, {"service", HL_LANG_INI}, {"properties", HL_LANG_INI},
+        {"md", HL_LANG_MARKDOWN}, {"markdown", HL_LANG_MARKDOWN}, {"mkd", HL_LANG_MARKDOWN},
+        {"mdown", HL_LANG_MARKDOWN},
     };
     if (!name) return HL_LANG_NONE;
     size_t len = 0;

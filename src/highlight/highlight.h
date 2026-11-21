@@ -3,8 +3,8 @@
  * highlight: a small syntax highlighter for one line at a time. C99, no dependencies.
  *
  * Finds keywords, strings, comments, numbers, names (keys, shell variables, sections) and
- * commands/functions in sh, C/C++, Python, JavaScript, JSON, YAML and INI. It only reports
- * spans; the caller decides
+ * commands/functions in sh, C/C++, Python, JavaScript, JSON, YAML, INI and Markdown. It only
+ * reports spans; the caller decides
  * how they look: TermMark turns them into ANSI colors, an editor can turn them into text tags
  * (for example GtkTextTag in l3afpad).
  *
@@ -36,7 +36,9 @@ typedef enum {
     HL_LANG_JS,     /* JavaScript and TypeScript */
     HL_LANG_JSON,
     HL_LANG_YAML,
-    HL_LANG_INI     /* also .conf, .desktop, TOML */
+    HL_LANG_INI,    /* also .conf, .desktop, TOML */
+    HL_LANG_MARKDOWN /* headings = keyword, code = string, emphasis = name, links = function
+                        (their URL = comment), list/quote/table markers = number */
 } hl_lang;
 
 typedef enum {
