@@ -205,28 +205,8 @@ GtkUIManager *create_menu_bar(GtkWidget *window)
 
 	GtkWidget *recent_item = gtk_ui_manager_get_widget(ifactory, "/M/File/RecentFiles");
 	G_GNUC_END_IGNORE_DEPRECATIONS
-	if (recent_item) {
-		GtkWidget *recent_menu = gtk_menu_new();
-		gtk_menu_item_set_submenu(GTK_MENU_ITEM(recent_item), recent_menu);
-
-		GList *recent_list = recent_get_list();
-		gint i = 1;
-
-		for (GList *l = recent_list; l && i <= MAX_RECENT_FILES; l = l->next, i++) {
-			gchar *basename = g_path_get_basename((gchar *)l->data);
-			gchar *label = g_strdup_printf("%d. %s", i, basename);
-			GtkWidget *item = gtk_menu_item_new_with_label(label);
-			
-			g_signal_connect(G_OBJECT(item), "activate",
-				G_CALLBACK(on_file_open_recent), l->data);
-			
-			gtk_menu_shell_append(GTK_MENU_SHELL(recent_menu), item);
-			gtk_widget_show(item);
-			
-			g_free(label);
-			g_free(basename);
-		}
-	}
+	if (recent_item)
+		gtk_menu_item_set_submenu(GTK_MENU_ITEM(recent_item), recent_create_menu());
 
 	return ifactory;
 }

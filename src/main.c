@@ -336,8 +336,10 @@ gint main(gint argc, gchar **argv)
 	G_GNUC_END_IGNORE_DEPRECATIONS
 	dnd_init(pub->mw->view);
 
-	if (pub->fi->filename)
-		file_open_real(pub->mw->view, pub->fi);
+	if (pub->fi->filename) {
+		if (!file_open_real(pub->mw->view, pub->fi))
+			recent_add_file(pub->fi->filename);
+	}
 #ifdef G_OS_UNIX
 	else
 		stdin_data = gedit_utils_get_stdin();

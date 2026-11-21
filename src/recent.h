@@ -7,12 +7,11 @@
 #ifndef _RECENT_H
 #define _RECENT_H
 
-#include <glib.h>
+#include <gtk/gtk.h>
 
 #define MAX_RECENT_FILES 10
 
 void recent_add_file(const gchar *filename);
-GList *recent_get_list(void);
-void recent_clear(void);
+GtkWidget *recent_create_menu(void);
 
 #endif /* _RECENT_H */
