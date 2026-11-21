@@ -63,11 +63,12 @@ Features
   * Markdown (.md): Format menu and toolbar with Preview (Shift+Ctrl+M,
     rendered by md4c, opens at the cursor, tables fitted to the window),
     Open in Browser (Shift+Ctrl+B, $BROWSER or the default browser) and
-    Export to HTML (Shift+Ctrl+E) in GitHub's style, bold/italic/strikethrough/code/link (Ctrl+B, Ctrl+I, Ctrl+`,
-    Ctrl+K), headings (Ctrl+1..6), lists, tasks, quotes, code blocks, rules,
+    Export to HTML (Shift+Ctrl+E) in GitHub's style (also without a window:
+    l3afpad --html FROM.md [TO.html]), bold/italic/strikethrough/code/link
+    (Ctrl+B, Ctrl+I, Ctrl+`, Ctrl+K), Insert Image (Shift+Ctrl+I), headings (Ctrl+1..6), lists, tasks, quotes, code blocks, rules,
     table insertion and alignment (Shift+Ctrl+T); smart lists (Enter
     continues an item, Tab/Shift+Tab nest it, Ctrl+Enter ticks a task);
-    Search -> Go to Heading (Shift+Ctrl+J)
+    Search -> Go to Heading (Shift+Ctrl+J), in the editor or the preview
 
 
 Installation

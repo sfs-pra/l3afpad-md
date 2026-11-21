@@ -24,6 +24,7 @@
  */
 
 #include <errno.h>
+#include <stdio.h>
 #include <string.h>
 #include "l3afpad.h"
 #include "md4c/md4c-html.h"
@@ -47,23 +48,19 @@ static void append(const MD_CHAR *text, MD_SIZE size, void *data)
 	g_string_append_len(data, text, size);
 }
 
-/* The document as an HTML page; relative links and images are taken from `base_dir` if given. */
-static gchar *to_html(const gchar *base_dir)
+/* Markdown `text` as an HTML page titled `name`; relative links and images are taken from
+ * `base_dir` if given. */
+static gchar *page_html(const gchar *text, const gchar *name, const gchar *base_dir)
 {
-	GtkTextIter start, end;
 	GString *out = g_string_new("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n"
 		"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
-	gchar *text, *name, *title;
-	const gchar *md, *fm_end;
+	gchar *title = g_markup_escape_text(name, -1);
+	const gchar *md = text, *fm_end;
 
-	gtk_text_buffer_get_bounds(pub->mw->buffer, &start, &end);
-	text = gtk_text_buffer_get_text(pub->mw->buffer, &start, &end, FALSE);
-	md = text;
+	if (g_str_has_prefix(md, "\xef\xbb\xbf"))
+		md += 3; /* UTF-8 BOM */
 	if (g_str_has_prefix(md, "---\n") && (fm_end = strstr(md + 4, "\n---")) && (!fm_end[4] || fm_end[4] == '\n'))
 		md = fm_end + 4; /* front matter is metadata, not text */
-
-	name = pub->fi->filename ? g_path_get_basename(pub->fi->filename) : g_strdup(_("Untitled"));
-	title = g_markup_escape_text(name, -1);
 	g_string_append_printf(out, "<title>%s</title>\n", title);
 	if (base_dir) {
 		gchar *uri = g_filename_to_uri(base_dir, NULL, NULL);
@@ -79,9 +76,66 @@ static gchar *to_html(const gchar *base_dir)
 		MD_DIALECT_GITHUB | MD_FLAG_HIGHLIGHT | MD_FLAG_LATEXMATHSPANS | MD_FLAG_WIKILINKS, 0);
 	g_string_append(out, "</body>\n</html>\n");
 	g_free(title);
+	return g_string_free(out, FALSE);
+}
+
+/* The document in the editor as an HTML page. */
+static gchar *to_html(const gchar *base_dir)
+{
+	GtkTextIter start, end;
+	gchar *text, *name, *html;
+
+	gtk_text_buffer_get_bounds(pub->mw->buffer, &start, &end);
+	text = gtk_text_buffer_get_text(pub->mw->buffer, &start, &end, FALSE);
+	name = pub->fi->filename ? g_path_get_basename(pub->fi->filename) : g_strdup(_("Untitled"));
+	html = page_html(text, name, base_dir);
 	g_free(name);
 	g_free(text);
-	return g_string_free(out, FALSE);
+	return html;
+}
+
+/* l3afpad --html FROM.md [TO.html]: converts without a window; no TO (or "-") writes to standard
+ * output. Returns the exit status. */
+gint mdhtml_convert(const gchar *from, const gchar *to)
+{
+	gchar *text, *name, *html, *from_dir, *to_dir = NULL, *base = NULL;
+	GError *error = NULL;
+	gsize len;
+	gint status = 0;
+	gboolean to_stdout = !to || !strcmp(to, "-");
+
+	if (!g_file_get_contents(from, &text, &len, &error)) {
+		g_printerr("%s: %s\n", PACKAGE, error->message);
+		g_error_free(error);
+		return 1;
+	}
+	if (!g_utf8_validate(text, len, NULL)) {
+		g_printerr("%s: %s: %s\n", PACKAGE, from, _("not UTF-8 text"));
+		g_free(text);
+		return 1;
+	}
+	from_dir = g_path_get_dirname(from);
+	if (!to_stdout)
+		to_dir = g_path_get_dirname(to);
+	/* relative links point next to FROM: they need a base unless TO is in the same directory */
+	if (to_stdout || strcmp(from_dir, to_dir))
+		base = g_canonicalize_filename(from_dir, NULL);
+	name = g_path_get_basename(from);
+	html = page_html(text, name, base);
+	if (to_stdout)
+		status = fputs(html, stdout) < 0 || fflush(stdout) != 0;
+	else if (!g_file_set_contents(to, html, -1, &error)) {
+		g_printerr("%s: %s\n", PACKAGE, error->message);
+		g_error_free(error);
+		status = 1;
+	}
+	g_free(html);
+	g_free(name);
+	g_free(base);
+	g_free(to_dir);
+	g_free(from_dir);
+	g_free(text);
+	return status;
 }
 
 static gboolean write_html(const gchar *path, const gchar *base_dir)

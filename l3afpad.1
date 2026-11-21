@@ -90,8 +90,9 @@ Leafpad can use only the listed encoding. Any other encoding cause
 serious data loss.                              
 .SH "SYNOPSIS"                                  
 .IX Header "SYNOPSIS"                           
-.Vb 1                                           
+.Vb 2
 \&  l3afpad [options] [filename]
+\&  l3afpad \-\-html FROM.md [TO.html]
 .Ve                                             
 .SH "OPTIONS"                                   
 .IX Header "OPTIONS"                            
@@ -104,6 +105,11 @@ X display to use.
 .IP "\fB\-\-help\fR" 4                          
 .IX Item "--help"                               
 Dispaly the command line options.
+.IP "\fB\-\-html\fR \fIFROM.md\fR [\fITO.html\fR]" 4
+.IX Item "--html"
+Convert the Markdown file FROM.md to a standalone HTML page in GitHub's style and exit, without a
+window or display. Without TO.html (or with \-) the page goes to standard output. Must be the first
+argument. Relative links and images keep pointing next to FROM.md.
 .IP "\fB\-\-screen=SCREEN\fR" 4
 .IX Item "--screen=SCREEN"
 X screen to use.                                
@@ -118,7 +124,10 @@ Set tab width.
 Display version number.
 .SH "ENVIRONMENT"
 .IX Header "ENVIRONMENT"
-None.
+.IP "\fB\s-1BROWSER\s0\fR" 4
+.IX Item "BROWSER"
+Format \-> Open in Browser runs this command (it may have arguments) with the page's file:// URI;
+without it the desktop's default browser is used.
 .SH "FILES"
 .IX Header "FILES"
 None.

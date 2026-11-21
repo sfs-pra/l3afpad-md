@@ -20,6 +20,7 @@
 #define _L3AFPAD_MAIN
 #include "l3afpad.h"
 #include <glib/gstdio.h>
+#include <locale.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -189,12 +190,14 @@ static void parse_args(gint argc, gchar **argv, FileInfo *fi)
 	gint opt_tab_width = 0;
 	gboolean opt_jump = 0;
 	gboolean opt_version = FALSE;
+	gboolean opt_html = FALSE;
 	GOptionEntry entries[] =
 	{
 		{ "codeset", 0, 0, G_OPTION_ARG_STRING, &opt_codeset, "Set codeset to open file", "CODESET" },
 		{ "tab-width", 0, 0, G_OPTION_ARG_INT, &opt_tab_width, "Set tab width", "WIDTH" },
 		{ "jump", 0, 0, G_OPTION_ARG_INT, &opt_jump, "Jump to specified line", "LINENUM" },
 		{ "version", 0, 0, G_OPTION_ARG_NONE, &opt_version, "Show version number", NULL },
+		{ "html", 0, 0, G_OPTION_ARG_NONE, &opt_html, "Convert Markdown to HTML and exit: --html FROM.md [TO.html] (standard output without TO.html); must come first", NULL },
 		{ NULL, 0, 0, G_OPTION_ARG_NONE, NULL, NULL, NULL }
 	};
 
@@ -209,6 +212,10 @@ static void parse_args(gint argc, gchar **argv, FileInfo *fi)
 		g_print("%s: %s\n", PACKAGE, error->message);
 		g_error_free(error);
 		exit(-1);
+	}
+	if (opt_html) { /* main() handles "--html FROM [TO]" as the first arguments */
+		g_printerr("%s: usage: %s --html FROM.md [TO.html]\n", PACKAGE, PACKAGE);
+		exit(1);
 	}
 	if (opt_version) {
 		g_print("%s\n", PACKAGE_STRING);
@@ -263,6 +270,11 @@ gint main(gint argc, gchar **argv)
 	pub->fi->charset_flag = FALSE;
 	pub->fi->lineend      = LF;
 
+	/* before the GTK options, which need a display */
+	if (argc >= 3 && argc <= 4 && !strcmp(argv[1], "--html")) {
+		setlocale(LC_ALL, ""); /* gtk_init() does it otherwise; for translated messages */
+		return mdhtml_convert(argv[2], argc == 4 ? argv[3] : NULL);
+	}
 	parse_args(argc, argv, pub->fi);
 
 #if !ENABLE_XINPUT2

@@ -22,5 +22,6 @@
 
 void on_md_export_html(void);
 void on_md_open_browser(void);
+gint mdhtml_convert(const gchar *from, const gchar *to);
 
 #endif /* _MDHTML_H */

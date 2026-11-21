@@ -250,6 +250,70 @@ void on_md_link(void)
 	g_free(sel);
 }
 
+/* An image file chosen in a dialog, relative to the document's directory when it is inside it;
+ * NULL when cancelled. */
+static gchar *choose_image(void)
+{
+	GtkWidget *dialog = gtk_file_chooser_dialog_new(_("Insert Image"), GTK_WINDOW(pub->mw->window),
+		GTK_FILE_CHOOSER_ACTION_OPEN, _("_Cancel"), GTK_RESPONSE_CANCEL, _("_OK"), GTK_RESPONSE_ACCEPT, NULL);
+	GtkFileFilter *filter = gtk_file_filter_new();
+	gchar *dir = pub->fi->filename ? g_path_get_dirname(pub->fi->filename) : NULL, *path = NULL;
+
+	gtk_file_filter_set_name(filter, _("Images"));
+	gtk_file_filter_add_pixbuf_formats(filter);
+	gtk_file_filter_add_mime_type(filter, "image/svg+xml");
+	gtk_file_chooser_add_filter(GTK_FILE_CHOOSER(dialog), filter);
+	if (dir)
+		gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), dir);
+	if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+		GFile *file = gtk_file_chooser_get_file(GTK_FILE_CHOOSER(dialog));
+		GFile *base = dir ? g_file_new_for_path(dir) : NULL;
+		path = base ? g_file_get_relative_path(base, file) : NULL;
+		if (!path)
+			path = g_file_get_path(file);
+		if (base)
+			g_object_unref(base);
+		g_object_unref(file);
+	}
+	gtk_widget_destroy(dialog);
+	g_free(dir);
+	return path;
+}
+
+/* ![alt](image): a URL in the selection is used as it is, else an image file is asked for; the
+ * selection (or the file name) becomes the alt text, selected for retyping. */
+void on_md_image(void)
+{
+	GtkTextIter s, e;
+	gint a, b;
+	gchar *sel, *src, *alt, *text;
+
+	gtk_text_buffer_get_selection_bounds(BUFFER, &s, &e);
+	a = gtk_text_iter_get_offset(&s);
+	b = gtk_text_iter_get_offset(&e);
+	sel = text_between(a, b);
+	if (strstr(sel, "://")) {
+		src = g_strdup(sel);
+		alt = g_strdup(_("image"));
+	} else if ((src = choose_image())) {
+		gchar *dot;
+		alt = *sel ? g_strdup(sel) : g_path_get_basename(src);
+		if (!*sel && (dot = strrchr(alt, '.')) && dot != alt)
+			*dot = '\0';
+	} else {
+		g_free(sel);
+		return;
+	}
+	/* <...> keeps spaces and parentheses in a path */
+	text = g_strdup_printf(strpbrk(src, " ()") ? "![%s](<%s>)" : "![%s](%s)", alt, src);
+	replace_range(a, b, text);
+	select_range(a + 2, a + 2 + g_utf8_strlen(alt, -1));
+	g_free(text);
+	g_free(alt);
+	g_free(src);
+	g_free(sel);
+}
+
 /* ---- line formatting --------------------------------------------------------------------- */
 
 /* Applies `edit` to each selected line and replaces them in one step. `edit` gets the line and
@@ -777,6 +841,7 @@ void on_md_goto_heading(void)
 		gtk_text_buffer_get_iter_at_line(BUFFER, &iter, chosen);
 		gtk_text_buffer_place_cursor(BUFFER, &iter);
 		gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(pub->mw->view), &iter, 0, TRUE, 0, 0);
+		mdpreview_show_cursor();
 	}
 }
 

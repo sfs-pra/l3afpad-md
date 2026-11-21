@@ -871,17 +871,23 @@ void mdpreview_set_mc_colors(gint scheme)
 		render();
 }
 
-/* A place in the source to show in the preview, and its height in the window (0 top, 1 bottom). */
-static gsize target_byte;
+/* A place in the source to show in the preview, the source line it is on, and its height in the
+ * window (0 top, 1 bottom). */
+static gsize target_byte, target_line_start, target_line_end;
 static gdouble target_yalign;
 
 static gboolean cb_scroll(gpointer data)
 {
 	GtkTextIter iter;
 	gint preview = 0;
+	guint i;
 
 	(void)data;
-	for (guint i = 0; i < positions->len && g_array_index(positions, Position, i).source <= target_byte; i++)
+	for (i = 0; i < positions->len && g_array_index(positions, Position, i).source <= target_byte; i++)
+		preview = g_array_index(positions, Position, i).preview;
+	/* at the start of a line ("## Title", "- item") the text is further on the same line */
+	if (i < positions->len && g_array_index(positions, Position, i).source <= target_line_end
+		&& (i == 0 || g_array_index(positions, Position, i - 1).source < target_line_start))
 		preview = g_array_index(positions, Position, i).preview;
 	gtk_text_buffer_get_iter_at_offset(pbuf, &iter, preview);
 	gtk_text_buffer_place_cursor(pbuf, &iter);
@@ -916,6 +922,7 @@ static gboolean cb_resize(gpointer data)
 		target_byte = 0;
 		for (guint i = 0; i < positions->len && g_array_index(positions, Position, i).preview <= offset; i++)
 			target_byte = g_array_index(positions, Position, i).source;
+		target_line_start = target_line_end = target_byte;
 		target_yalign = 0;
 	}
 	render();
@@ -978,24 +985,57 @@ static void cb_changed(GtkTextBuffer *buffer)
 }
 
 
+/* Byte offset of `iter` in the document, as md4c sees it. */
+static gsize byte_offset(const GtkTextIter *iter)
+{
+	GtkTextIter start;
+	gchar *before;
+	gsize bytes;
+
+	gtk_text_buffer_get_start_iter(pub->mw->buffer, &start);
+	before = gtk_text_buffer_get_text(pub->mw->buffer, &start, iter, FALSE);
+	bytes = strlen(before);
+	g_free(before);
+	return bytes;
+}
+
+/* The editor's cursor as the target. */
+static void target_cursor(gdouble yalign)
+{
+	GtkTextIter cursor, line_start, line_end;
+
+	gtk_text_buffer_get_iter_at_mark(pub->mw->buffer, &cursor, gtk_text_buffer_get_insert(pub->mw->buffer));
+	line_start = line_end = cursor;
+	gtk_text_iter_set_line_offset(&line_start, 0);
+	if (!gtk_text_iter_ends_line(&line_end))
+		gtk_text_iter_forward_to_line_end(&line_end);
+	target_byte = byte_offset(&cursor);
+	target_line_start = byte_offset(&line_start);
+	target_line_end = byte_offset(&line_end);
+	target_yalign = yalign;
+	scroll_to_target();
+}
+
 /* Scrolls the preview to what is at the editor's cursor, at the same height in the window. */
 static void scroll_to_editor_cursor(void)
 {
 	GtkTextView *editor = GTK_TEXT_VIEW(pub->mw->view);
-	GtkTextIter start, cursor;
+	GtkTextIter cursor;
 	GdkRectangle visible, location;
-	gchar *before;
 
-	gtk_text_buffer_get_start_iter(pub->mw->buffer, &start);
 	gtk_text_buffer_get_iter_at_mark(pub->mw->buffer, &cursor, gtk_text_buffer_get_insert(pub->mw->buffer));
-	before = gtk_text_buffer_get_text(pub->mw->buffer, &start, &cursor, FALSE);
-	target_byte = strlen(before);
-	g_free(before);
 	gtk_text_view_get_visible_rect(editor, &visible);
 	gtk_text_view_get_iter_location(editor, &cursor, &location);
-	target_yalign = visible.height > 0 ? CLAMP((gdouble)(location.y - visible.y) / visible.height, 0, 1) : 0;
 	shown_time = g_get_monotonic_time();
-	scroll_to_target();
+	target_cursor(visible.height > 0 ? CLAMP((gdouble)(location.y - visible.y) / visible.height, 0, 1) : 0);
+}
+
+/* After the editor's cursor was moved while the preview is shown (Go to Heading): the same place
+ * at the top of the preview. */
+void mdpreview_show_cursor(void)
+{
+	if (shown)
+		target_cursor(0);
 }
 
 /* Shows the preview instead of the editor, or back. Keeps the Format -> Preview toggle in step. */

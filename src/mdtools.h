@@ -27,6 +27,7 @@ void on_md_italic(void);
 void on_md_strike(void);
 void on_md_code(void);
 void on_md_link(void);
+void on_md_image(void);
 void on_md_heading(GtkAction *action);
 void on_md_bullet(void);
 void on_md_numbered(void);

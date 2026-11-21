@@ -86,6 +86,7 @@ static GtkActionEntry markdown_items[] =
 	{ "MdStrike", "format-text-strikethrough", N_("_Strikethrough"), NULL, NULL, G_CALLBACK(on_md_strike) },
 	{ "MdCode", NULL, N_("_Code"), "<control>grave", NULL, G_CALLBACK(on_md_code) },
 	{ "MdLink", "insert-link", N_("_Link"), "<control>K", NULL, G_CALLBACK(on_md_link) },
+	{ "MdImage", "insert-image", N_("Insert I_mage..."), "<shift><control>I", NULL, G_CALLBACK(on_md_image) },
 	{ "MdHeading", NULL, N_("_Heading"), NULL, NULL, NULL },
 	{ "MdHeading1", NULL, N_("Heading _1"), "<control>1", NULL, G_CALLBACK(on_md_heading) },
 	{ "MdHeading2", NULL, N_("Heading _2"), "<control>2", NULL, G_CALLBACK(on_md_heading) },
@@ -177,6 +178,7 @@ static const gchar *ui_info =
 "      <menuitem action='MdStrike'/>"
 "      <menuitem action='MdCode'/>"
 "      <menuitem action='MdLink'/>"
+"      <menuitem action='MdImage'/>"
 "      <separator/>"
 "      <menu action='MdHeading'>"
 "        <menuitem action='MdHeading1'/>"
@@ -228,6 +230,7 @@ static const gchar *ui_info =
 "    <toolitem action='MdStrike'/>"
 "    <toolitem action='MdCode'/>"
 "    <toolitem action='MdLink'/>"
+"    <toolitem action='MdImage'/>"
 "    <separator/>"
 "    <toolitem action='MdHeading1'/>"
 "    <toolitem action='MdHeading2'/>"
