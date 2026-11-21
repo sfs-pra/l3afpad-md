@@ -2,14 +2,15 @@
 # Copyright (C) 2004 Free Software Foundation, Inc.
 # This file is distributed under the same license as the l3afpad package.
 # Aleksej Perepyolkin <chaos8ster@gmail.com>, 2004.
+# sfslinux <sfslinux@gmail.com>, 2026.
 #
 msgid ""
 msgstr ""
-"Project-Id-Version: l3afpad-0.7.4\n"
+"Project-Id-Version: l3afpad 1.0.2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2015-07-05 17:27+0200\n"
-"PO-Revision-Date:2004-10-24 00:40+0400\n"
-"Last-Translator: Aleksej Perepyolkin <chaos8ster@gmail.com>\n"
+"POT-Creation-Date: 2026-11-21 18:02+0000\n"
+"PO-Revision-Date: 2026-11-21 18:30+0300\n"
+"Last-Translator: sfslinux <sfslinux@gmail.com>\n"
 "Language-Team: RUSSIAN <ru@li.org>\n"
 "Language: ru\n"
 "MIME-Version: 1.0\n"
@@ -19,148 +20,193 @@ msgstr ""
 "X-Poedit-Country: RUSSIA\n"
 "X-Poedit-SourceCharset: utf-8\n"
 
-#: ../src/menu.c:34
+#: ../src/menu.c:21
 msgid "_File"
 msgstr "_Файл"
 
-#: ../src/menu.c:35
+#: ../src/menu.c:22
 msgid "_Edit"
 msgstr "_Правка"
 
-#: ../src/menu.c:36
+#: ../src/menu.c:23
 msgid "_Search"
 msgstr "П_оиск"
 
-#: ../src/menu.c:37
+#: ../src/menu.c:24
 msgid "_Options"
-msgstr "Параметры"
+msgstr "П_араметры"
 
-#: ../src/menu.c:38
+#: ../src/menu.c:25
 msgid "_Help"
 msgstr "_Справка"
 
-#: ../src/menu.c:39
+#: ../src/menu.c:26
 msgid "_New"
 msgstr "_Создать"
 
-#: ../src/menu.c:40
+#: ../src/menu.c:27
 msgid "_Open..."
 msgstr "_Открыть..."
 
-#: ../src/menu.c:41
+#: ../src/menu.c:28
+msgid "Recent _Files"
+msgstr "_Недавние файлы"
+
+#: ../src/menu.c:29
 msgid "_Save"
 msgstr "Со_хранить"
 
-#: ../src/menu.c:42
+#: ../src/menu.c:30
 msgid "Save _As..."
 msgstr "Сохранить _как..."
 
-#: ../src/menu.c:44
+#: ../src/menu.c:32
 msgid "Sta_tistics..."
-msgstr "Статистика"
+msgstr "Ста_тистика..."
 
-#: ../src/menu.c:47
+#: ../src/menu.c:35
 msgid "Print Pre_view"
-msgstr "Просмотр печати"
+msgstr "Пред_варительный просмотр"
 
-#: ../src/menu.c:48
+#: ../src/menu.c:36
 msgid "_Print..."
 msgstr "_Печать..."
 
-#: ../src/menu.c:50
+#: ../src/menu.c:38
 msgid "_Quit"
 msgstr "В_ыход"
 
-#: ../src/menu.c:51
+#: ../src/menu.c:39
 msgid "_Undo"
 msgstr "_Отменить"
 
-#: ../src/menu.c:52
+#: ../src/menu.c:40
 msgid "_Redo"
 msgstr "Ве_рнуть"
 
-#: ../src/menu.c:53
+#: ../src/menu.c:41
 msgid "Cu_t"
 msgstr "_Вырезать"
 
-#: ../src/menu.c:54
+#: ../src/menu.c:42
 msgid "_Copy"
 msgstr "_Копировать"
 
-#: ../src/menu.c:55
+#: ../src/menu.c:43
 msgid "_Paste"
 msgstr "Вст_авить"
 
-#: ../src/menu.c:56
+#: ../src/menu.c:44
 msgid "_Delete"
 msgstr "У_далить"
 
-#: ../src/menu.c:57
+#: ../src/menu.c:45
 msgid "Select _All"
-msgstr "В_ыделить все"
+msgstr "В_ыделить всё"
 
-#: ../src/menu.c:58
+#: ../src/menu.c:46
 msgid "_Find..."
 msgstr "_Найти..."
 
-#: ../src/menu.c:59
+#: ../src/menu.c:47
 msgid "Find _Next"
 msgstr "Найти след_ующее"
 
-#: ../src/menu.c:60
+#: ../src/menu.c:48
 msgid "Find _Previous"
 msgstr "Найти пред_ыдущее"
 
-#: ../src/menu.c:61
+#: ../src/menu.c:49
 msgid "_Replace..."
 msgstr "За_менить..."
 
-#: ../src/menu.c:62
+#: ../src/menu.c:50
 msgid "_Jump To..."
 msgstr "Перейти к _строке..."
 
-#: ../src/menu.c:63
+#: ../src/menu.c:51
 msgid "_Font..."
 msgstr "_Шрифт..."
 
-#: ../src/menu.c:64
+#: ../src/menu.c:52
+msgid "Auto Save Chars..."
+msgstr "Автосохранение по изменениям..."
+
+#: ../src/menu.c:53
+msgid "Auto Save Seconds..."
+msgstr "Автосохранение по времени..."
+
+#: ../src/menu.c:54
 msgid "_About"
 msgstr "_О программе"
 
-#: ../src/menu.c:71
+#: ../src/menu.c:61
 msgid "_Word Wrap"
 msgstr "_Переносить слова"
 
-#: ../src/menu.c:72
+#: ../src/menu.c:62
 msgid "_Line Numbers"
 msgstr "Показывать _номера строк"
 
-#: ../src/menu.c:73
+#: ../src/menu.c:63
+msgid "S_yntax Highlight"
+msgstr "Подсвет_ка синтаксиса"
+
+#: ../src/menu.c:64
 msgid "_Auto Indent"
 msgstr "_Автоматический отступ"
 
-#: ../src/callback.c:139
-msgid "<b>Statistics</b>"
-msgstr "<b>Статистика</b>"
+#: ../src/menu.c:65
+msgid "Auto Save"
+msgstr "Автосохранение"
 
-#: ../src/callback.c:330
+#: ../src/menu.c:66
+msgid "Auto Save Same Dir"
+msgstr "Автосохранение в каталог файла"
+
+#: ../src/menu.c:67
+msgid "Auto _save on lost focus"
+msgstr "Сохранять при потере _фокуса"
+
+#: ../src/callback.c:164
+msgid "Statistics"
+msgstr "Статистика"
+
+#: ../src/callback.c:167 ../src/file.c:55
+msgid "Untitled"
+msgstr "Без имени"
+
+#: ../src/callback.c:329
+msgid "Auto Save Chars"
+msgstr "Автосохранение по изменениям"
+
+#: ../src/callback.c:335 ../src/callback.c:382 ../src/selector.c:156
+#: ../src/dialog.c:42
+msgid "_OK"
+msgstr "_OK"
+
+#: ../src/callback.c:342
+msgid "Changes to _trigger auto-save:"
+msgstr "_Изменений до автосохранения:"
+
+#: ../src/callback.c:376
+msgid "Auto Save Seconds"
+msgstr "Автосохранение по времени"
+
+#: ../src/callback.c:389
+msgid "Seconds before _auto-save:"
+msgstr "_Секунд до автосохранения:"
+
+#: ../src/callback.c:450
 msgid "GTK+ based simple text editor"
 msgstr "Простой текстовый редактор на основе GTK+"
 
-#: ../src/callback.c:338
-msgid "translator-credits"
-msgstr "Artem Vakhitov <temcat@mail.ru>"
-
-#: ../src/callback.c:349
-msgid "Lɜafpad"
-msgstr "Lɜafpad"
-
-#: ../src/view.c:65
+#: ../src/view.c:66
 #, c-format
 msgid "Save changes to '%s'?"
 msgstr "Сохранить изменения в '%s'?"
 
-#: ../src/font.c:36
+#: ../src/font.c:38
 msgid "Font"
 msgstr "Шрифт"
 
@@ -175,22 +221,18 @@ msgstr "Другая кодировка"
 
 #: ../src/selector.c:155 ../src/selector.c:302 ../src/dialog.c:68
 msgid "_Cancel"
-msgstr ""
-
-#: ../src/selector.c:156 ../src/dialog.c:42
-msgid "_OK"
-msgstr ""
+msgstr "_Отмена"
 
 #: ../src/selector.c:165
 msgid "Code_set:"
 msgstr "_Кодировка:"
 
-#: ../src/selector.c:189
+#: ../src/selector.c:190
 #, c-format
 msgid "'%s' is not supported"
 msgstr "'%s' не поддерживается"
 
-#: ../src/selector.c:249
+#: ../src/selector.c:250
 msgid "Auto-Detect"
 msgstr "Автоопределение"
 
@@ -203,42 +245,36 @@ msgid "Save As"
 msgstr "Сохранение файла"
 
 #: ../src/selector.c:303
-#, fuzzy
 msgid "_Open"
-msgstr "Открытие файла"
+msgstr "_Открыть"
 
 #: ../src/selector.c:303
-#, fuzzy
 msgid "_Save As"
-msgstr "Сохранение файла"
+msgstr "Сохранить _как"
 
 #: ../src/selector.c:312
 msgid "C_haracter Coding:"
-msgstr "Ко_дировка символов"
+msgstr "Ко_дировка символов:"
 
 #: ../src/selector.c:369
 #, c-format
 msgid "'%s' already exists. Overwrite?"
-msgstr "'%s' уже существует. Переписать?"
+msgstr "'%s' уже существует. Перезаписать?"
 
-#: ../src/file.c:49
-msgid "Untitled"
-msgstr "Без имени"
-
-#: ../src/file.c:204
+#: ../src/file.c:247
 #, c-format
 msgid "Can't convert codeset to '%s'"
 msgstr "Не удалось преобразовать кодировку в '%s'"
 
-#: ../src/file.c:217
+#: ../src/file.c:266
 msgid "Can't open file to write"
 msgstr "Не удалось открыть файл для записи"
 
-#: ../src/file.c:222
+#: ../src/file.c:271
 msgid "Can't write file"
 msgstr "Не удалось записать файл"
 
-#: ../src/file.c:275
+#: ../src/file.c:326
 #, c-format
 msgid ""
 "<u>Totals count</u>\n"
@@ -264,51 +300,51 @@ msgstr "Заменить?"
 #: ../src/search.c:245
 #, c-format
 msgid "%d strings replaced"
-msgstr "%d строк заменено"
+msgstr "Заменено строк: %d"
 
-#: ../src/search.c:308
+#: ../src/search.c:309
 msgid "Replace"
 msgstr "Замена"
 
-#: ../src/search.c:315
+#: ../src/search.c:316
 msgid "Find"
 msgstr "Поиск"
 
-#: ../src/search.c:327
+#: ../src/search.c:331
 msgid "Fi_nd what:"
-msgstr "На_йти: "
+msgstr "На_йти:"
 
-#: ../src/search.c:373
+#: ../src/search.c:378
 msgid "Re_place with:"
-msgstr "З_аменить на: "
+msgstr "З_аменить на:"
 
-#: ../src/search.c:396 ../src/search.c:410
+#: ../src/search.c:402 ../src/search.c:416
 msgid "_Match case"
 msgstr "Учитывать _регистр"
 
-#: ../src/search.c:402
+#: ../src/search.c:408
 msgid "Replace _all at once"
 msgstr "Заменить _все"
 
-#: ../src/search.c:469
+#: ../src/search.c:477
 msgid "Jump To"
 msgstr "Переход"
 
-#: ../src/search.c:474
+#: ../src/search.c:483
 msgid "_Jump"
 msgstr "_Перейти"
 
-#: ../src/search.c:481
+#: ../src/search.c:490
 msgid "_Line number:"
-msgstr "_Номер строки: "
+msgstr "_Номер строки:"
 
 #: ../src/dialog.c:67
 msgid "_No"
-msgstr ""
+msgstr "_Нет"
 
 #: ../src/dialog.c:69
 msgid "_Yes"
-msgstr ""
+msgstr "_Да"
 
 #: ../data/l3afpad.desktop.in.h:1
 msgid "L3afpad"
