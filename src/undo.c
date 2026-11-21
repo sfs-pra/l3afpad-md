@@ -284,6 +284,12 @@ void undo_set_sequency(gboolean seq)
 DV(g_print("<undo_set_sequency: %d>\n", seq));
 }
 
+/* The next programmatic edit starts its own undo step instead of joining the typing before. */
+void undo_break_sequence(void)
+{
+	prev_keyval = 0;
+}
+
 void undo_set_sequency_reserve(void)
 {
 	seq_reserve = TRUE;
