@@ -1,0 +1,219 @@
+/*
+ *  L3afpad - GTK+ based simple text editor
+ *  Copyright (C) 2026 sfslinux
+ *
+ *  This program is free software; you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation; either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License along
+ *  with this program; if not, write to the Free Software Foundation, Inc.,
+ *  51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+/*
+ * Syntax highlighting of the text view. The language comes from the file name (or a "#!" line);
+ * the work is done by src/highlight/, a standalone module copied unchanged from TermMark (MIT).
+ *
+ * The module highlights one line at a time and passes a state (open block comment, string...)
+ * to the next line. `states` keeps the state at the start of every line, so after an edit only
+ * the changed lines are redone, plus following lines while their incoming state changes.
+ */
+
+#include <string.h>
+#include "l3afpad.h"
+#include "highlight/highlight.h"
+
+#define LINES_PER_IDLE 2000 /* keep the UI responsive on big files */
+
+static GtkTextBuffer *buffer;
+static GtkTextTag *tags[HL_FUNCTION + 1]; /* indexed by hl_kind */
+static hl_lang lang = HL_LANG_NONE;
+static GArray *states;                    /* gint per line */
+static gint dirty_from = -1, dirty_to = -1; /* lines that must be redone */
+static guint idle_id;
+static gboolean removing;                 /* our own tag removal in progress */
+
+static void remove_our_tags(GtkTextIter *start, GtkTextIter *end)
+{
+	gint kind;
+
+	removing = TRUE;
+	for (kind = HL_KEYWORD; kind <= HL_FUNCTION; kind++)
+		gtk_text_buffer_remove_tag(buffer, tags[kind], start, end);
+	removing = FALSE;
+}
+
+static gboolean cb_idle_highlight(gpointer data)
+{
+	gint lines = gtk_text_buffer_get_line_count(buffer);
+	gint line, done = 0;
+	(void)data;
+
+	if (lang == HL_LANG_NONE || dirty_from < 0) {
+		idle_id = 0;
+		return G_SOURCE_REMOVE;
+	}
+	if ((gint)states->len < lines) {
+		gint old = states->len;
+		g_array_set_size(states, lines);
+		for (line = old; line < lines; line++)
+			g_array_index(states, gint, line) = 0;
+	}
+	g_array_index(states, gint, 0) = 0;
+
+	for (line = dirty_from; line < lines; line++) {
+		GtkTextIter start, end, s, e;
+		gint state = g_array_index(states, gint, line);
+		hl_span spans[256];
+		size_t i, count;
+		gchar *text;
+
+		if (done++ == LINES_PER_IDLE) { /* continue in the next idle call */
+			dirty_from = line;
+			return G_SOURCE_CONTINUE;
+		}
+		gtk_text_buffer_get_iter_at_line(buffer, &start, line);
+		end = start;
+		if (!gtk_text_iter_ends_line(&end))
+			gtk_text_iter_forward_to_line_end(&end);
+		remove_our_tags(&start, &end);
+		text = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
+		count = hl_line(lang, text, strlen(text), &state, spans, G_N_ELEMENTS(spans));
+		for (i = 0; i < count; i++) {
+			s = e = start;
+			gtk_text_iter_set_line_index(&s, spans[i].start);
+			gtk_text_iter_set_line_index(&e, spans[i].start + spans[i].length);
+			gtk_text_buffer_apply_tag(buffer, tags[spans[i].kind], &s, &e);
+		}
+		g_free(text);
+
+		if (line + 1 < lines) {
+			gint *next = &g_array_index(states, gint, line + 1);
+			if (line >= dirty_to && *next == state)
+				break; /* the rest of the file is still right */
+			*next = state;
+		}
+	}
+	dirty_from = dirty_to = -1;
+	idle_id = 0;
+	return G_SOURCE_REMOVE;
+}
+
+static void mark_dirty(gint from, gint to)
+{
+	if (lang == HL_LANG_NONE)
+		return;
+	if (dirty_from < 0 || from < dirty_from)
+		dirty_from = from;
+	if (to > dirty_to)
+		dirty_to = to;
+	if (!idle_id)
+		idle_id = g_idle_add(cb_idle_highlight, NULL);
+}
+
+/* After an insertion: `iter` is at the end of the inserted text. */
+static void cb_insert_text(GtkTextBuffer *buf, GtkTextIter *iter, gchar *text, gint len)
+{
+	gint end_line = gtk_text_iter_get_line(iter);
+	gint newlines = 0, i;
+	(void)buf;
+
+	for (i = 0; i < len; i++)
+		if (text[i] == '\n')
+			newlines++;
+	if (newlines && end_line - newlines + 1 <= (gint)states->len) {
+		gint zero = 0;
+		for (i = 0; i < newlines; i++)
+			g_array_insert_val(states, end_line - newlines + 1, zero);
+	}
+	if (dirty_to > end_line - newlines)
+		dirty_to += newlines;
+	mark_dirty(end_line - newlines, end_line);
+}
+
+/* Before a deletion, while the iters still span the deleted lines. */
+static void cb_delete_range(GtkTextBuffer *buf, GtkTextIter *start, GtkTextIter *end)
+{
+	gint first = gtk_text_iter_get_line(start), last = gtk_text_iter_get_line(end);
+	(void)buf;
+
+	if (last > first && last < (gint)states->len)
+		g_array_remove_range(states, first + 1, last - first);
+	if (dirty_to > first)
+		dirty_to = MAX(first, dirty_to - (last - first));
+	mark_dirty(first, first);
+}
+
+/* Someone else removed our tags (the search highlight clears all tags on change): redo all. */
+static void cb_remove_tag(GtkTextBuffer *buf, GtkTextTag *tag)
+{
+	gint kind;
+	(void)buf;
+
+	if (removing)
+		return;
+	for (kind = HL_KEYWORD; kind <= HL_FUNCTION; kind++)
+		if (tag == tags[kind])
+			mark_dirty(0, gtk_text_buffer_get_line_count(buffer) - 1);
+}
+
+void syntax_init(GtkWidget *view)
+{
+	/* Atom One Light on light themes, base16-ocean (as in TermMark and leaf) on dark ones */
+	static const gchar *light[] = {NULL, "#a626a4", "#50a14f", "#a0a1a7", "#986801", "#e45649", "#4078f2"};
+	static const gchar *dark[] = {NULL, "#b48ead", "#a3be8c", "#65737e", "#d08770", "#bf616a", "#8fa1b3"};
+	const gchar **colors;
+	GdkRGBA fg;
+	gint kind;
+
+	buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
+	states = g_array_new(FALSE, TRUE, sizeof(gint));
+
+	gtk_style_context_get_color(gtk_widget_get_style_context(view), GTK_STATE_FLAG_NORMAL, &fg);
+	colors = 0.299 * fg.red + 0.587 * fg.green + 0.114 * fg.blue > 0.5 ? dark : light;
+	for (kind = HL_KEYWORD; kind <= HL_FUNCTION; kind++)
+		tags[kind] = gtk_text_buffer_create_tag(buffer, NULL, "foreground", colors[kind],
+			kind == HL_COMMENT ? "style" : NULL, PANGO_STYLE_ITALIC, NULL);
+
+	g_signal_connect_after(G_OBJECT(buffer), "insert-text", G_CALLBACK(cb_insert_text), NULL);
+	g_signal_connect(G_OBJECT(buffer), "delete-range", G_CALLBACK(cb_delete_range), NULL);
+	g_signal_connect(G_OBJECT(buffer), "remove-tag", G_CALLBACK(cb_remove_tag), NULL);
+}
+
+/* Language from the file name, else from a "#!" first line. Redoes everything when it changes. */
+void syntax_set_filename(const gchar *filename)
+{
+	hl_lang new_lang = filename ? hl_lang_from_filename(filename) : HL_LANG_NONE;
+	GtkTextIter start, end;
+
+	if (!buffer)
+		return;
+	gtk_text_buffer_get_start_iter(buffer, &start);
+	if (new_lang == HL_LANG_NONE) {
+		gchar *first;
+		end = start;
+		gtk_text_iter_forward_to_line_end(&end);
+		first = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
+		if (g_str_has_prefix(first, "#!"))
+			new_lang = strstr(first, "python") ? HL_LANG_PYTHON
+				: strstr(first, "node") ? HL_LANG_JS
+				: strstr(first, "sh") ? HL_LANG_SH : HL_LANG_NONE;
+		g_free(first);
+	}
+	if (new_lang == lang)
+		return;
+
+	lang = new_lang;
+	gtk_text_buffer_get_bounds(buffer, &start, &end);
+	remove_our_tags(&start, &end);
+	g_array_set_size(states, 0);
+	dirty_from = dirty_to = -1;
+	mark_dirty(0, gtk_text_buffer_get_line_count(buffer) - 1);
+}

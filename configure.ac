@@ -1,5 +1,5 @@
 AC_INIT(L3afpad, 1.0.2, mikeai@bnm.one)
-AM_INIT_AUTOMAKE
+AM_INIT_AUTOMAKE([subdir-objects])
 AM_CONFIG_HEADER(config.h)
 AM_MAINTAINER_MODE([enable])
 AC_SYS_LARGEFILE

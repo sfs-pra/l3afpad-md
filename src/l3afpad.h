@@ -58,6 +58,7 @@
 #include "linenum.h"
 #include "indent.h"
 #include "hlight.h"
+#include "syntax.h"
 #include "selector.h"
 #include "file.h"
 #include "encoding.h"

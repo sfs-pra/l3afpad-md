@@ -316,6 +316,7 @@ gint main(gint argc, gchar **argv)
 #endif
 
 	hlight_init(pub->mw->buffer);
+	syntax_init(pub->mw->view);
 	undo_init(pub->mw->view,
 		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Edit/Undo"),
 		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Edit/Redo"));

@@ -52,6 +52,9 @@ Features
   * Display line numbers
   * Drag and Drop
   * Printing
+  * Syntax highlighting by file extension (or "#!" line) for sh, C/C++,
+    Python, JavaScript/TypeScript, JSON, YAML and INI/.conf/.desktop;
+    colors follow a light or dark GTK theme
 
 
 Installation

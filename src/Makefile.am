@@ -1,6 +1,6 @@
 bin_PROGRAMS = l3afpad
 
-AM_CPPFLAGS = -DICONDIR=\"$(datadir)/pixmaps\"
+AM_CPPFLAGS = -DICONDIR=\"$(datadir)/pixmaps\" -I$(srcdir)
 
 if ENABLE_CHARDETECT
 AM_CPPFLAGS += -I/usr/include/uchardet
@@ -18,6 +18,8 @@ l3afpad_SOURCES = \
 	linenum.h linenum.c \
 	indent.h indent.c \
 	hlight.h hlight.c \
+	syntax.h syntax.c \
+	highlight/highlight.h highlight/highlight.c \
 	selector.h selector.c \
 	file.h file.c \
 	encoding.h encoding.c \

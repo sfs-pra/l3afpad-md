@@ -74,4 +74,5 @@ void set_main_window_title(void)
 	title = get_file_basename(pub->fi->filename, TRUE);
 	gtk_window_set_title(GTK_WINDOW(pub->mw->window), title);
 	g_free(title);
+	syntax_set_filename(pub->fi->filename);
 }

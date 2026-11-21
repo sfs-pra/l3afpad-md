@@ -256,6 +256,7 @@ static void cb_modified_changed(GtkTextBuffer *buffer, GtkWidget *view)
 	g_free(filename);
 	gtk_window_set_title(GTK_WINDOW(gtk_widget_get_toplevel(view)), title);
 	g_free(title);
+	syntax_set_filename(pub->fi->filename); /* opened or saved under another name */
 	if (pub->fi->filename)
 		exist_flag = g_file_test(
 			g_filename_to_utf8(pub->fi->filename, -1, NULL, NULL, NULL),
