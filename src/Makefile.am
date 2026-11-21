@@ -19,6 +19,9 @@ l3afpad_SOURCES = \
 	indent.h indent.c \
 	hlight.h hlight.c \
 	syntax.h syntax.c \
+	mdtools.h mdtools.c \
+	mdpreview.h mdpreview.c \
+	md4c/md4c.h md4c/md4c.c \
 	highlight/highlight.h highlight/highlight.c \
 	selector.h selector.c \
 	file.h file.c \

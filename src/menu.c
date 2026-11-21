@@ -69,6 +69,47 @@ static GtkToggleActionEntry toggle_entries[] =
 };
 static guint n_toggle_entries = G_N_ELEMENTS (toggle_entries);
 
+/* Markdown tools: their own group, made insensitive for other files (menus and shortcuts). */
+static GtkActionEntry markdown_items[] =
+{
+	{ "Format", NULL, N_("Fo_rmat"), NULL, NULL, NULL },
+	{ "MdBold", NULL, N_("_Bold"), "<control>B", NULL, G_CALLBACK(on_md_bold) },
+	{ "MdItalic", NULL, N_("_Italic"), "<control>I", NULL, G_CALLBACK(on_md_italic) },
+	{ "MdStrike", NULL, N_("_Strikethrough"), NULL, NULL, G_CALLBACK(on_md_strike) },
+	{ "MdCode", NULL, N_("_Code"), "<control>grave", NULL, G_CALLBACK(on_md_code) },
+	{ "MdLink", NULL, N_("_Link"), "<control>K", NULL, G_CALLBACK(on_md_link) },
+	{ "MdHeading", NULL, N_("_Heading"), NULL, NULL, NULL },
+	{ "MdHeading1", NULL, N_("Heading _1"), "<control>1", NULL, G_CALLBACK(on_md_heading) },
+	{ "MdHeading2", NULL, N_("Heading _2"), "<control>2", NULL, G_CALLBACK(on_md_heading) },
+	{ "MdHeading3", NULL, N_("Heading _3"), "<control>3", NULL, G_CALLBACK(on_md_heading) },
+	{ "MdHeading4", NULL, N_("Heading _4"), "<control>4", NULL, G_CALLBACK(on_md_heading) },
+	{ "MdHeading5", NULL, N_("Heading _5"), "<control>5", NULL, G_CALLBACK(on_md_heading) },
+	{ "MdHeading6", NULL, N_("Heading _6"), "<control>6", NULL, G_CALLBACK(on_md_heading) },
+	{ "MdBullet", NULL, N_("Bulleted _List"), NULL, NULL, G_CALLBACK(on_md_bullet) },
+	{ "MdNumbered", NULL, N_("_Numbered List"), NULL, NULL, G_CALLBACK(on_md_numbered) },
+	{ "MdTask", NULL, N_("_Task List"), NULL, NULL, G_CALLBACK(on_md_task) },
+	{ "MdQuote", NULL, N_("_Quote"), NULL, NULL, G_CALLBACK(on_md_quote) },
+	{ "MdCodeBlock", NULL, N_("Code Bl_ock"), NULL, NULL, G_CALLBACK(on_md_code_block) },
+	{ "MdRule", NULL, N_("Horizontal _Rule"), NULL, NULL, G_CALLBACK(on_md_rule) },
+	{ "MdTable", NULL, N_("Insert T_able..."), NULL, NULL, G_CALLBACK(on_md_table) },
+	{ "MdAlignTable", NULL, N_("Ali_gn Table"), "<shift><control>T", NULL, G_CALLBACK(on_md_align_table) },
+	{ "MdGotoHeading", NULL, N_("Go to _Heading..."), "<shift><control>J", NULL, G_CALLBACK(on_md_goto_heading) },
+};
+
+static GtkToggleActionEntry markdown_toggles[] =
+{
+	{ "MdPreview", NULL, N_("_Preview"), "<shift><control>M", NULL, G_CALLBACK(on_md_preview), FALSE },
+};
+
+static GtkActionGroup *markdown_actions;
+
+void menu_set_markdown_sensitive(gboolean sensitive)
+{
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	gtk_action_group_set_sensitive(markdown_actions, sensitive);
+	G_GNUC_END_IGNORE_DEPRECATIONS
+}
+
 static const gchar *ui_info =
 "<ui>"
 "  <menubar name='M'>"
@@ -107,6 +148,34 @@ static const gchar *ui_info =
 "      <menuitem action='Replace'/>"
 "      <separator/>"
 "      <menuitem action='JumpTo'/>"
+"      <menuitem action='MdGotoHeading'/>"
+"    </menu>"
+"    <menu action='Format'>"
+"      <menuitem action='MdPreview'/>"
+"      <separator/>"
+"      <menuitem action='MdBold'/>"
+"      <menuitem action='MdItalic'/>"
+"      <menuitem action='MdStrike'/>"
+"      <menuitem action='MdCode'/>"
+"      <menuitem action='MdLink'/>"
+"      <separator/>"
+"      <menu action='MdHeading'>"
+"        <menuitem action='MdHeading1'/>"
+"        <menuitem action='MdHeading2'/>"
+"        <menuitem action='MdHeading3'/>"
+"        <menuitem action='MdHeading4'/>"
+"        <menuitem action='MdHeading5'/>"
+"        <menuitem action='MdHeading6'/>"
+"      </menu>"
+"      <menuitem action='MdBullet'/>"
+"      <menuitem action='MdNumbered'/>"
+"      <menuitem action='MdTask'/>"
+"      <menuitem action='MdQuote'/>"
+"      <menuitem action='MdCodeBlock'/>"
+"      <separator/>"
+"      <menuitem action='MdRule'/>"
+"      <menuitem action='MdTable'/>"
+"      <menuitem action='MdAlignTable'/>"
 "    </menu>"
 "    <menu action='Options'>"
 "      <menuitem action='Font'/>"
@@ -165,6 +234,12 @@ GtkUIManager *create_menu_bar(GtkWidget *window)
 	gtk_action_group_add_toggle_actions (actions, toggle_entries, n_toggle_entries, NULL);
 	gtk_ui_manager_insert_action_group(ifactory, actions, 0);
 	g_object_unref(actions);
+	markdown_actions = gtk_action_group_new("Markdown");
+	gtk_action_group_set_translate_func(markdown_actions, menu_translate, NULL, NULL);
+	gtk_action_group_add_actions(markdown_actions, markdown_items, G_N_ELEMENTS(markdown_items), NULL);
+	gtk_action_group_add_toggle_actions(markdown_actions, markdown_toggles, G_N_ELEMENTS(markdown_toggles), NULL);
+	gtk_action_group_set_sensitive(markdown_actions, FALSE);
+	gtk_ui_manager_insert_action_group(ifactory, markdown_actions, 1);
 	gtk_ui_manager_add_ui_from_string(ifactory, ui_info, -1, NULL);
 	gtk_window_add_accel_group(GTK_WINDOW(window), accel_group);
 

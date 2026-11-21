@@ -63,6 +63,7 @@ MainWin *create_main_window(void)
 	gtk_widget_set_margin_end(mw->view, 12);
 	gtk_container_add(GTK_CONTAINER(sw), mw->view);
 	mw->buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(mw->view));
+	gtk_box_pack_start(GTK_BOX(vbox), mdpreview_create(), TRUE, TRUE, 0); /* hidden until Format -> Preview */
 
 	return mw;
 }
@@ -75,4 +76,5 @@ void set_main_window_title(void)
 	gtk_window_set_title(GTK_WINDOW(pub->mw->window), title);
 	g_free(title);
 	syntax_set_filename(pub->fi->filename);
+	mdtools_set_filename(pub->fi->filename);
 }

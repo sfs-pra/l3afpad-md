@@ -59,6 +59,8 @@
 #include "indent.h"
 #include "hlight.h"
 #include "syntax.h"
+#include "mdtools.h"
+#include "mdpreview.h"
 #include "selector.h"
 #include "file.h"
 #include "encoding.h"

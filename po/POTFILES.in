@@ -8,4 +8,6 @@ src/selector.c
 src/file.c
 src/search.c
 src/dialog.c
+src/mdtools.c
+src/mdpreview.c
 data/l3afpad.desktop.in

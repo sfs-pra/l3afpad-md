@@ -127,6 +127,8 @@ static gboolean cb_key_press_event(GtkWidget *view, GdkEventKey *event)
 	gtk_text_view_get_iter_location(GTK_TEXT_VIEW(view), &iter, &prev_rect);
 
 	keyval = 0;
+	if (mdtools_key_press(view, event)) /* Markdown lists: Enter, Tab, Ctrl+Enter */
+		return TRUE;
 //g_print("key-press-event: 0x%X\n", event->keyval);
 	switch (event->keyval) {
 	case GDK_Up:		// Try [Shift]+[Down]. it works bad.
@@ -257,6 +259,7 @@ static void cb_modified_changed(GtkTextBuffer *buffer, GtkWidget *view)
 	gtk_window_set_title(GTK_WINDOW(gtk_widget_get_toplevel(view)), title);
 	g_free(title);
 	syntax_set_filename(pub->fi->filename); /* opened or saved under another name */
+	mdtools_set_filename(pub->fi->filename);
 	if (pub->fi->filename)
 		exist_flag = g_file_test(
 			g_filename_to_utf8(pub->fi->filename, -1, NULL, NULL, NULL),
