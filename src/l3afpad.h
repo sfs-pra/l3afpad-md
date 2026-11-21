@@ -61,6 +61,7 @@
 #include "syntax.h"
 #include "mdtools.h"
 #include "mdpreview.h"
+#include "mdhtml.h"
 #include "selector.h"
 #include "file.h"
 #include "encoding.h"

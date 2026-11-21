@@ -40,7 +40,7 @@ static gint dirty_from = -1, dirty_to = -1; /* lines that must be redone */
 static guint idle_id;
 static gboolean removing;                 /* our own tag removal in progress */
 static gboolean enabled = TRUE;           /* Options -> Syntax Highlight */
-static gboolean mc_colors;                /* Options -> mc Colors */
+static gint mc_colors;                    /* Options -> mc Colors: MC_COLORS_* */
 static GtkWidget *text_view;
 
 static void remove_our_tags(GtkTextIter *start, GtkTextIter *end)
@@ -222,25 +222,32 @@ void syntax_init(GtkWidget *view)
 	g_signal_connect(G_OBJECT(buffer), "remove-tag", G_CALLBACK(cb_remove_tag), NULL);
 }
 
+/* The CSS for a text view in an mc skin's editor colors: default (blue) or darkfar (black). */
+const gchar *syntax_mc_css(gint scheme)
+{
+	return scheme == MC_COLORS_DARKFAR ?
+		"textview text, textview border { background-color: #000000; color: #aaaaaa; caret-color: #ffffff; }"
+		"textview text selection { background-color: #aaaaaa; color: #000000; }" :
+		"textview text, textview border { background-color: #0000aa; color: #aaaaaa; caret-color: #ffffff; }"
+		"textview text selection { background-color: #00aaaa; color: #000000; }";
+}
+
 /* Options -> mc Colors: the text area in Midnight Commander's editor colors, whatever the theme. */
-void syntax_set_mc_colors(gboolean on)
+void syntax_set_mc_colors(gint scheme)
 {
 	static GtkCssProvider *css;
 	GtkStyleContext *context;
 
-	mc_colors = on;
+	mc_colors = scheme;
 	if (!text_view)
 		return;
-	if (!css) {
+	if (!css)
 		css = gtk_css_provider_new();
-		gtk_css_provider_load_from_data(css,
-			"textview text, textview border { background-color: #0000aa; color: #aaaaaa; caret-color: #ffffff; }"
-			"textview text selection { background-color: #00aaaa; color: #000000; }", -1, NULL);
-	}
 	context = gtk_widget_get_style_context(text_view);
-	if (on)
+	if (scheme) {
+		gtk_css_provider_load_from_data(css, syntax_mc_css(scheme), -1, NULL);
 		gtk_style_context_add_provider(context, GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-	else
+	} else
 		gtk_style_context_remove_provider(context, GTK_STYLE_PROVIDER(css));
 	apply_palette();
 }

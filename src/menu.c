@@ -49,6 +49,7 @@ static GtkActionEntry menu_items[] =
 	{ "Replace", "edit-find-replace", N_("_Replace..."), "<control>H", NULL, G_CALLBACK(on_search_replace) },
 	{ "JumpTo", "go-jump", N_("_Jump To..."), "<control>J", NULL, G_CALLBACK(on_search_jump_to) },
 	{ "Font", "font-select", N_("_Font..."), NULL, NULL, G_CALLBACK(on_option_font) },
+	{ "McColors", NULL, N_("Midnight _Commander Colors"), NULL, NULL, NULL },
 	{ "AutoSaveChars", NULL, N_("Auto Save Chars..."), NULL, NULL, G_CALLBACK(on_option_auto_save_chars) },
 	{ "AutoSaveSeconds", NULL, N_("Auto Save Seconds..."), NULL, NULL, G_CALLBACK(on_option_auto_save_seconds) },
 	{ "About", "help-about", N_("_About"), NULL, NULL, G_CALLBACK(on_help_about) },
@@ -61,13 +62,20 @@ static GtkToggleActionEntry toggle_entries[] =
 	{ "WordWrap", NULL, N_("_Word Wrap"), NULL, NULL, G_CALLBACK (on_option_word_wrap), FALSE },
 	{ "LineNumbers", NULL, N_("_Line Numbers"), NULL, NULL, G_CALLBACK (on_option_line_numbers), FALSE },
 	{ "SyntaxHighlight", NULL, N_("S_yntax Highlight"), NULL, NULL, G_CALLBACK (on_option_syntax_highlight), FALSE },
-	{ "McColors", NULL, N_("Midnight _Commander Colors"), NULL, NULL, G_CALLBACK (on_option_mc_colors), FALSE },
 	{ "AutoIndent", NULL, N_("_Auto Indent"), NULL, NULL, G_CALLBACK (on_option_auto_indent), FALSE },
 	{ "AutoSave", NULL, N_("Auto Save"), NULL, NULL, G_CALLBACK (on_option_auto_save), FALSE },
 	{ "AutoSaveSameDir", NULL, N_("Auto Save Same Dir"), NULL, NULL, G_CALLBACK (on_option_auto_save_same_dir), FALSE },
 	{ "SaveOnFocus", NULL, N_("Auto _save on lost focus"), NULL, NULL, G_CALLBACK (on_option_focus_save), FALSE },
 };
 static guint n_toggle_entries = G_N_ELEMENTS (toggle_entries);
+
+/* Options -> Midnight Commander Colors: mc skins */
+static GtkRadioActionEntry mc_entries[] =
+{
+	{ "McOff", NULL, N_("_Off"), NULL, NULL, MC_COLORS_OFF },
+	{ "McDefault", NULL, N_("_Default (blue)"), NULL, NULL, MC_COLORS_DEFAULT },
+	{ "McDarkFar", NULL, N_("Dark _Far (black)"), NULL, NULL, MC_COLORS_DARKFAR },
+};
 
 /* Markdown tools: their own group, made insensitive for other files (menus and shortcuts). */
 static GtkActionEntry markdown_items[] =
@@ -94,6 +102,8 @@ static GtkActionEntry markdown_items[] =
 	{ "MdTable", "x-office-spreadsheet", N_("Insert T_able..."), NULL, NULL, G_CALLBACK(on_md_table) },
 	{ "MdAlignTable", "format-justify-fill", N_("Ali_gn Table"), "<shift><control>T", NULL, G_CALLBACK(on_md_align_table) },
 	{ "MdGotoHeading", "go-jump", N_("Go to _Heading..."), "<shift><control>J", NULL, G_CALLBACK(on_md_goto_heading) },
+	{ "MdBrowser", "web-browser", N_("Open in Bro_wser"), "<shift><control>B", NULL, G_CALLBACK(on_md_open_browser) },
+	{ "MdExportHtml", "text-html", N_("_Export to HTML..."), "<shift><control>E", NULL, G_CALLBACK(on_md_export_html) },
 };
 
 /* Toolbar buttons without a fitting theme icon show a short text instead. */
@@ -159,6 +169,8 @@ static const gchar *ui_info =
 "    </menu>"
 "    <menu action='Format'>"
 "      <menuitem action='MdPreview'/>"
+"      <menuitem action='MdBrowser'/>"
+"      <menuitem action='MdExportHtml'/>"
 "      <separator/>"
 "      <menuitem action='MdBold'/>"
 "      <menuitem action='MdItalic'/>"
@@ -189,7 +201,11 @@ static const gchar *ui_info =
 "      <menuitem action='WordWrap'/>"
 "      <menuitem action='LineNumbers'/>"
 "      <menuitem action='SyntaxHighlight'/>"
-"      <menuitem action='McColors'/>"
+"      <menu action='McColors'>"
+"        <menuitem action='McOff'/>"
+"        <menuitem action='McDefault'/>"
+"        <menuitem action='McDarkFar'/>"
+"      </menu>"
 "      <separator/>"
 "      <menuitem action='AutoIndent'/>"
 "      <separator/>"
@@ -205,6 +221,7 @@ static const gchar *ui_info =
 "  </menubar>"
 "  <toolbar name='MdToolbar'>"
 "    <toolitem action='MdPreview'/>"
+"    <toolitem action='MdBrowser'/>"
 "    <separator/>"
 "    <toolitem action='MdBold'/>"
 "    <toolitem action='MdItalic'/>"
@@ -263,6 +280,7 @@ GtkUIManager *create_menu_bar(GtkWidget *window)
 	gtk_action_group_set_translate_func(actions, menu_translate, NULL, NULL);
 	gtk_action_group_add_actions(actions, menu_items, nmenu_items, NULL);
 	gtk_action_group_add_toggle_actions (actions, toggle_entries, n_toggle_entries, NULL);
+	gtk_action_group_add_radio_actions(actions, mc_entries, G_N_ELEMENTS(mc_entries), 0, G_CALLBACK(on_option_mc_colors), NULL);
 	gtk_ui_manager_insert_action_group(ifactory, actions, 0);
 	g_object_unref(actions);
 	markdown_actions = gtk_action_group_new("Markdown");

@@ -20,6 +20,7 @@ Makefile.in.in
 /po/stamp-it
 /src/.deps/
 /src/l3afpad
+/src/github-markdown-css/github-markdown.css.h
 /stamp-h1
 
 .cecli*

@@ -10,4 +10,5 @@ src/search.c
 src/dialog.c
 src/mdtools.c
 src/mdpreview.c
+src/mdhtml.c
 data/l3afpad.desktop.in

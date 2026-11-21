@@ -41,7 +41,7 @@ typedef struct {
 	gboolean autosavesamedir;
 	guint autosaveimmediatechanges;
 	gboolean syntaxhighlight;
-	gboolean mccolors;
+	gint mccolors;                   /* 0 off, 1 mc default skin, 2 darkfar */
 } Conf;
 
 static void load_config_file(Conf *conf)
@@ -103,7 +103,8 @@ void save_config_file(void)
 	gint width, height, tabwidth;
 	guint autosavetimer, autosaveimmediatechanges;
 	gchar *fontname;
-	gboolean wordwrap, linenumbers, autoindent, autosave, autosavesamedir, focussave, syntaxhighlight, mccolors;
+	gboolean wordwrap, linenumbers, autoindent, autosave, autosavesamedir, focussave, syntaxhighlight;
+	gint mccolors;
 
 	gtk_window_get_size(GTK_WINDOW(pub->mw->window), &width, &height);
 	{
@@ -124,9 +125,9 @@ void save_config_file(void)
 	syntaxhighlight = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
 			"/M/Options/SyntaxHighlight")));
-	mccolors = gtk_toggle_action_get_active(
-		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
-			"/M/Options/McColors")));
+	mccolors = gtk_radio_action_get_current_value(
+		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
+			"/M/Options/McColors/McOff")));
 	focussave = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
 			"/M/Options/SaveOnFocus")));
@@ -289,7 +290,7 @@ gint main(gint argc, gchar **argv)
 	conf->autosavesamedir = FALSE;
 	conf->autosaveimmediatechanges = 150;
 	conf->syntaxhighlight = TRUE;
-	conf->mccolors = FALSE;
+	conf->mccolors = 0;
 
 	load_config_file(conf);
 
@@ -308,8 +309,8 @@ gint main(gint argc, gchar **argv)
 		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Options/SyntaxHighlight")),
 		conf->syntaxhighlight);
 	syntax_set_enabled(conf->syntaxhighlight);
-	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(
-		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Options/McColors")),
+	gtk_radio_action_set_current_value(GTK_RADIO_ACTION(
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/McColors/McOff")),
 		conf->mccolors);
 	indent_set_default_tab_width(conf->tabwidth);
 	indent_refresh_tab_width(pub->mw->view);

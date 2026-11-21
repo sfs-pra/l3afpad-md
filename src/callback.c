@@ -280,13 +280,12 @@ void on_option_syntax_highlight(void)
 	syntax_set_enabled(state);
 }
 
-void on_option_mc_colors(void)
+void on_option_mc_colors(GtkRadioAction *action, GtkRadioAction *current)
 {
-	gboolean state;
-	state = gtk_toggle_action_get_active(
-		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/McColors")));
-	syntax_set_mc_colors(state);
-	mdpreview_set_mc_colors(state);
+	gint scheme = gtk_radio_action_get_current_value(current);
+	(void)action;
+	syntax_set_mc_colors(scheme);
+	mdpreview_set_mc_colors(scheme);
 }
 
 void on_option_always_on_top(void)

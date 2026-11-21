@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: l3afpad 1.0.2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-21 20:01+0000\n"
+"POT-Creation-Date: 2026-11-21 21:32+0000\n"
 "PO-Revision-Date: 2026-11-21 18:30+0300\n"
 "Last-Translator: sfslinux <sfslinux@gmail.com>\n"
 "Language-Team: RUSSIAN <ru@li.org>\n"
@@ -52,7 +52,7 @@ msgstr "_Открыть..."
 msgid "Recent _Files"
 msgstr "_Недавние файлы"
 
-#: ../src/menu.c:29
+#: ../src/menu.c:29 ../src/mdhtml.c:118
 msgid "_Save"
 msgstr "Со_хранить"
 
@@ -129,32 +129,32 @@ msgid "_Font..."
 msgstr "_Шрифт..."
 
 #: ../src/menu.c:52
+msgid "Midnight _Commander Colors"
+msgstr "Цвета Midnight _Commander"
+
+#: ../src/menu.c:53
 msgid "Auto Save Chars..."
 msgstr "Автосохранение по изменениям..."
 
-#: ../src/menu.c:53
+#: ../src/menu.c:54
 msgid "Auto Save Seconds..."
 msgstr "Автосохранение по времени..."
 
-#: ../src/menu.c:54
+#: ../src/menu.c:55
 msgid "_About"
 msgstr "_О программе"
 
-#: ../src/menu.c:61
+#: ../src/menu.c:62
 msgid "_Word Wrap"
 msgstr "_Переносить слова"
 
-#: ../src/menu.c:62
+#: ../src/menu.c:63
 msgid "_Line Numbers"
 msgstr "Показывать _номера строк"
 
-#: ../src/menu.c:63
+#: ../src/menu.c:64
 msgid "S_yntax Highlight"
 msgstr "Подсвет_ка синтаксиса"
-
-#: ../src/menu.c:64
-msgid "Midnight _Commander Colors"
-msgstr "Цвета Midnight _Commander"
 
 #: ../src/menu.c:65
 msgid "_Auto Indent"
@@ -173,94 +173,114 @@ msgid "Auto _save on lost focus"
 msgstr "Сохранять при потере _фокуса"
 
 #: ../src/menu.c:75
+msgid "_Off"
+msgstr "_Выкл."
+
+#: ../src/menu.c:76
+msgid "_Default (blue)"
+msgstr "_Стандартная (синяя)"
+
+#: ../src/menu.c:77
+msgid "Dark _Far (black)"
+msgstr "Dark _Far (чёрная)"
+
+#: ../src/menu.c:83
 msgid "Fo_rmat"
 msgstr "Фор_мат"
 
-#: ../src/menu.c:76
+#: ../src/menu.c:84
 msgid "_Bold"
 msgstr "_Жирный"
 
-#: ../src/menu.c:77
+#: ../src/menu.c:85
 msgid "_Italic"
 msgstr "_Курсив"
 
-#: ../src/menu.c:78
+#: ../src/menu.c:86
 msgid "_Strikethrough"
 msgstr "_Зачёркнутый"
 
-#: ../src/menu.c:79
+#: ../src/menu.c:87
 msgid "_Code"
 msgstr "Ко_д"
 
-#: ../src/menu.c:80
+#: ../src/menu.c:88
 msgid "_Link"
 msgstr "_Ссылка"
 
-#: ../src/menu.c:81
+#: ../src/menu.c:89
 msgid "_Heading"
 msgstr "За_головок"
 
-#: ../src/menu.c:82
+#: ../src/menu.c:90
 msgid "Heading _1"
 msgstr "Заголовок _1"
 
-#: ../src/menu.c:83
+#: ../src/menu.c:91
 msgid "Heading _2"
 msgstr "Заголовок _2"
 
-#: ../src/menu.c:84
+#: ../src/menu.c:92
 msgid "Heading _3"
 msgstr "Заголовок _3"
 
-#: ../src/menu.c:85
+#: ../src/menu.c:93
 msgid "Heading _4"
 msgstr "Заголовок _4"
 
-#: ../src/menu.c:86
+#: ../src/menu.c:94
 msgid "Heading _5"
 msgstr "Заголовок _5"
 
-#: ../src/menu.c:87
+#: ../src/menu.c:95
 msgid "Heading _6"
 msgstr "Заголовок _6"
 
-#: ../src/menu.c:88
+#: ../src/menu.c:96
 msgid "Bulleted _List"
 msgstr "_Маркированный список"
 
-#: ../src/menu.c:89
+#: ../src/menu.c:97
 msgid "_Numbered List"
 msgstr "_Нумерованный список"
 
-#: ../src/menu.c:90
+#: ../src/menu.c:98
 msgid "_Task List"
 msgstr "Сп_исок задач"
 
-#: ../src/menu.c:91
+#: ../src/menu.c:99
 msgid "_Quote"
 msgstr "_Цитата"
 
-#: ../src/menu.c:92
+#: ../src/menu.c:100
 msgid "Code Bl_ock"
 msgstr "_Блок кода"
 
-#: ../src/menu.c:93
+#: ../src/menu.c:101
 msgid "Horizontal _Rule"
 msgstr "Горизонтальная _линия"
 
-#: ../src/menu.c:94
+#: ../src/menu.c:102
 msgid "Insert T_able..."
 msgstr "Вставить _таблицу..."
 
-#: ../src/menu.c:95
+#: ../src/menu.c:103
 msgid "Ali_gn Table"
 msgstr "_Выровнять таблицу"
 
-#: ../src/menu.c:96
+#: ../src/menu.c:104
 msgid "Go to _Heading..."
 msgstr "К _заголовку..."
 
-#: ../src/menu.c:101
+#: ../src/menu.c:105
+msgid "Open in Bro_wser"
+msgstr "Открыть в бр_аузере"
+
+#: ../src/menu.c:106
+msgid "_Export to HTML..."
+msgstr "_Экспорт в HTML..."
+
+#: ../src/menu.c:117
 msgid "_Preview"
 msgstr "_Просмотр"
 
@@ -268,7 +288,8 @@ msgstr "_Просмотр"
 msgid "Statistics"
 msgstr "Статистика"
 
-#: ../src/callback.c:167 ../src/file.c:55
+#. front matter is metadata, not text
+#: ../src/callback.c:167 ../src/file.c:55 ../src/mdhtml.c:65
 msgid "Untitled"
 msgstr "Без имени"
 
@@ -316,7 +337,7 @@ msgid "Other Codeset"
 msgstr "Другая кодировка"
 
 #: ../src/selector.c:155 ../src/selector.c:302 ../src/dialog.c:68
-#: ../src/mdtools.c:573 ../src/mdtools.c:751
+#: ../src/mdtools.c:573 ../src/mdtools.c:751 ../src/mdhtml.c:118
 msgid "_Cancel"
 msgstr "_Отмена"
 
@@ -468,9 +489,13 @@ msgstr "Столбец %d"
 msgid "Go to Heading"
 msgstr "Переход к заголовку"
 
-#: ../src/mdpreview.c:341
+#: ../src/mdpreview.c:444
 msgid "Notes"
 msgstr "Сноски"
+
+#: ../src/mdhtml.c:117
+msgid "Export to HTML"
+msgstr "Экспорт в HTML"
 
 #: ../data/l3afpad.desktop.in.h:1
 msgid "L3afpad"

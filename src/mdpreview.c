@@ -67,7 +67,7 @@ typedef struct {
 } Position;
 static GArray *positions;
 static gint rendered_width;  /* view width the tables were fitted to */
-static gboolean mc_colors;
+static gint mc_colors;       /* MC_COLORS_* */
 
 static GtkTextTag *tag(const gchar *name)
 {
@@ -828,8 +828,8 @@ static void create_tags(void)
 		set_color("bold", "foreground", "#ffffff");
 		set_color("italic", "foreground", "#ffffff");
 		set_color("code", "foreground", "#00aaaa");
-		set_color("code", "background", "#000080");
-		set_color("code-block", "paragraph-background", "#000080");
+		set_color("code", "background", mc_colors == MC_COLORS_DARKFAR ? "#1c1c1c" : "#000080");
+		set_color("code-block", "paragraph-background", mc_colors == MC_COLORS_DARKFAR ? "#1c1c1c" : "#000080");
 		set_color("link", "foreground", "#ffff55");
 		set_color("quote", "foreground", "#55ff55");
 		set_color("marker", "foreground", "#00aa00");
@@ -846,22 +846,19 @@ static void collect_tags(GtkTextTag *t, gpointer data)
 }
 
 /* Options -> Midnight Commander Colors: the preview in mc's colors too. */
-void mdpreview_set_mc_colors(gboolean on)
+void mdpreview_set_mc_colors(gint scheme)
 {
 	static GtkCssProvider *css;
 	GtkStyleContext *context = gtk_widget_get_style_context(preview_view);
 	GSList *tags = NULL;
 
-	mc_colors = on;
-	if (!css) {
+	mc_colors = scheme;
+	if (!css)
 		css = gtk_css_provider_new();
-		gtk_css_provider_load_from_data(css, /* as syntax.c */
-			"textview text, textview border { background-color: #0000aa; color: #aaaaaa; }"
-			"textview text selection { background-color: #00aaaa; color: #000000; }", -1, NULL);
-	}
-	if (on)
+	if (scheme) {
+		gtk_css_provider_load_from_data(css, syntax_mc_css(scheme), -1, NULL);
 		gtk_style_context_add_provider(context, GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
-	else
+	} else
 		gtk_style_context_remove_provider(context, GTK_STYLE_PROVIDER(css));
 	if (!tag("bold"))
 		return; /* the tags are made at the first preview */

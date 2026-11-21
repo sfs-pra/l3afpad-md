@@ -21,7 +21,10 @@ l3afpad_SOURCES = \
 	syntax.h syntax.c \
 	mdtools.h mdtools.c \
 	mdpreview.h mdpreview.c \
+	mdhtml.h mdhtml.c \
 	md4c/md4c.h md4c/md4c.c \
+	md4c/md4c-html.h md4c/md4c-html.c \
+	md4c/entity.h md4c/entity.c \
 	highlight/highlight.h highlight/highlight.c \
 	selector.h selector.c \
 	file.h file.c \
@@ -34,6 +37,14 @@ l3afpad_SOURCES = \
 	emacs.h emacs.c \
 	gtksourceiter.h gtksourceiter.c \
         recent.h recent.c
+
+# github-markdown.css as a C string literal for mdhtml.c
+BUILT_SOURCES = github-markdown-css/github-markdown.css.h
+CLEANFILES = $(BUILT_SOURCES)
+EXTRA_DIST = github-markdown-css/github-markdown.css github-markdown-css/license github-markdown-css/README
+github-markdown-css/github-markdown.css.h: $(srcdir)/github-markdown-css/github-markdown.css
+	$(MKDIR_P) github-markdown-css
+	sed -e 's/\\/\\\\/g' -e 's/"/\\"/g' -e 's/^/"/' -e 's/$$/\\n"/' $(srcdir)/github-markdown-css/github-markdown.css > $@
 
 l3afpad_CFLAGS  = $(GTK_CFLAGS)
 l3afpad_LDADD   = $(GTK_LIBS) $(INTLLIBS)

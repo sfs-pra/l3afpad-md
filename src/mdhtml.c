@@ -1,0 +1,182 @@
+/*
+ *  L3afpad - GTK+ based simple text editor
+ *  Copyright (C) 2026 sfslinux
+ *
+ *  This program is free software; you can redistribute it and/or modify
+ *  it under the terms of the GNU General Public License as published by
+ *  the Free Software Foundation; either version 2 of the License, or
+ *  (at your option) any later version.
+ *
+ *  This program is distributed in the hope that it will be useful,
+ *  but WITHOUT ANY WARRANTY; without even the implied warranty of
+ *  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ *  GNU General Public License for more details.
+ *
+ *  You should have received a copy of the GNU General Public License along
+ *  with this program; if not, write to the Free Software Foundation, Inc.,
+ *  51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA.
+ */
+
+/*
+ * Format -> Export to HTML and Open in Browser, as in mdview: the Markdown document as a
+ * standalone HTML page made by md4c's HTML renderer (src/md4c, MIT) in GitHub's style
+ * (src/github-markdown-css, MIT, embedded at build time), light or dark as the browser prefers.
+ */
+
+#include <errno.h>
+#include <string.h>
+#include "l3afpad.h"
+#include "md4c/md4c-html.h"
+
+static const char github_css[] =
+#include "github-markdown-css/github-markdown.css.h"
+;
+
+/* the page layout github-markdown-css suggests, on <body> so its background fills the window,
+ * and md4c's admonitions */
+static const char page_css[] =
+	"html { color-scheme: light dark; }\n"
+	".markdown-body { box-sizing: border-box; min-width: 200px; max-width: 980px; margin: 0 auto; padding: 45px; }\n"
+	"@media (max-width: 767px) { .markdown-body { padding: 15px; } }\n"
+	".markdown-body div[class^=\"admonition-\"] { padding: 0 1em; margin-bottom: 16px; border-left: .25em solid #1f6feb; }\n"
+	".markdown-body .admonition-warning, .markdown-body .admonition-caution { border-left-color: #d29922 !important; }\n"
+	".markdown-body .admonition-title { font-weight: 600; text-transform: capitalize; margin: .5em 0 0; }\n";
+
+static void append(const MD_CHAR *text, MD_SIZE size, void *data)
+{
+	g_string_append_len(data, text, size);
+}
+
+/* The document as an HTML page; relative links and images are taken from `base_dir` if given. */
+static gchar *to_html(const gchar *base_dir)
+{
+	GtkTextIter start, end;
+	GString *out = g_string_new("<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n"
+		"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n");
+	gchar *text, *name, *title;
+	const gchar *md, *fm_end;
+
+	gtk_text_buffer_get_bounds(pub->mw->buffer, &start, &end);
+	text = gtk_text_buffer_get_text(pub->mw->buffer, &start, &end, FALSE);
+	md = text;
+	if (g_str_has_prefix(md, "---\n") && (fm_end = strstr(md + 4, "\n---")) && (!fm_end[4] || fm_end[4] == '\n'))
+		md = fm_end + 4; /* front matter is metadata, not text */
+
+	name = pub->fi->filename ? g_path_get_basename(pub->fi->filename) : g_strdup(_("Untitled"));
+	title = g_markup_escape_text(name, -1);
+	g_string_append_printf(out, "<title>%s</title>\n", title);
+	if (base_dir) {
+		gchar *uri = g_filename_to_uri(base_dir, NULL, NULL);
+		gchar *href = uri ? g_markup_escape_text(uri, -1) : NULL;
+		if (href)
+			g_string_append_printf(out, "<base href=\"%s/\">\n", href);
+		g_free(href);
+		g_free(uri);
+	}
+	g_string_append_printf(out, "<style>\n%s%s</style>\n</head>\n<body class=\"markdown-body\">\n",
+		github_css, page_css);
+	md_html(md, strlen(md), append, out,
+		MD_DIALECT_GITHUB | MD_FLAG_HIGHLIGHT | MD_FLAG_LATEXMATHSPANS | MD_FLAG_WIKILINKS, 0);
+	g_string_append(out, "</body>\n</html>\n");
+	g_free(title);
+	g_free(name);
+	g_free(text);
+	return g_string_free(out, FALSE);
+}
+
+static gboolean write_html(const gchar *path, const gchar *base_dir)
+{
+	gchar *html = to_html(base_dir);
+	GError *error = NULL;
+	gboolean ok = g_file_set_contents(path, html, -1, &error);
+
+	if (!ok) {
+		run_dialog_message(pub->mw->window, GTK_MESSAGE_ERROR, "%s", error->message);
+		g_error_free(error);
+	}
+	g_free(html);
+	return ok;
+}
+
+/* "notes.md" -> "notes.html" */
+static gchar *html_name(void)
+{
+	gchar *base = pub->fi->filename ? g_path_get_basename(pub->fi->filename) : g_strdup("untitled.md");
+	gchar *dot = strrchr(base, '.');
+	gchar *name;
+
+	if (dot && dot != base)
+		*dot = '\0';
+	name = g_strconcat(base, ".html", NULL);
+	g_free(base);
+	return name;
+}
+
+void on_md_export_html(void)
+{
+	GtkWidget *dialog = gtk_file_chooser_dialog_new(_("Export to HTML"), GTK_WINDOW(pub->mw->window),
+		GTK_FILE_CHOOSER_ACTION_SAVE, _("_Cancel"), GTK_RESPONSE_CANCEL, _("_Save"), GTK_RESPONSE_ACCEPT, NULL);
+	gchar *name = html_name();
+	gchar *md_dir = pub->fi->filename ? g_path_get_dirname(pub->fi->filename) : NULL;
+
+	gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(dialog), TRUE);
+	if (md_dir)
+		gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), md_dir);
+	gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(dialog), name);
+	if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
+		gchar *path = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+		gchar *dir = g_path_get_dirname(path);
+		/* next to the document relative links work as they are; elsewhere they need a base */
+		write_html(path, md_dir && strcmp(dir, md_dir) ? md_dir : NULL);
+		g_free(dir);
+		g_free(path);
+	}
+	gtk_widget_destroy(dialog);
+	g_free(md_dir);
+	g_free(name);
+}
+
+/* $BROWSER (a command, may have arguments) if set, else the desktop's default for the URI. */
+static void open_uri(const gchar *uri)
+{
+	const gchar *browser = g_getenv("BROWSER");
+	GError *error = NULL;
+	gchar **argv;
+	gint argc;
+
+	if (browser && *browser && g_shell_parse_argv(browser, &argc, &argv, NULL)) {
+		argv = g_renew(gchar *, argv, argc + 2);
+		argv[argc] = g_strdup(uri);
+		argv[argc + 1] = NULL;
+		g_spawn_async(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, &error);
+		g_strfreev(argv);
+	} else
+		gtk_show_uri_on_window(GTK_WINDOW(pub->mw->window), uri, GDK_CURRENT_TIME, &error);
+	if (error) {
+		run_dialog_message(pub->mw->window, GTK_MESSAGE_ERROR, "%s", error->message);
+		g_error_free(error);
+	}
+}
+
+void on_md_open_browser(void)
+{
+	/* shortcut: one private directory per run, left in the temporary directory after exit */
+	static gchar *dir;
+	gchar *name, *path, *uri, *md_dir;
+
+	if (!dir && !(dir = g_dir_make_tmp("l3afpad-XXXXXX", NULL))) {
+		run_dialog_message(pub->mw->window, GTK_MESSAGE_ERROR, "%s", g_strerror(errno));
+		return;
+	}
+	name = html_name();
+	path = g_build_filename(dir, name, NULL);
+	md_dir = pub->fi->filename ? g_path_get_dirname(pub->fi->filename) : NULL;
+	if (write_html(path, md_dir)) {
+		uri = g_filename_to_uri(path, NULL, NULL);
+		open_uri(uri);
+		g_free(uri);
+	}
+	g_free(md_dir);
+	g_free(path);
+	g_free(name);
+}

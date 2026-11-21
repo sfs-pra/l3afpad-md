@@ -78,7 +78,9 @@ l3afpad/
 │   ├── highlight/            # Standalone C99 highlighter from TermMark (MIT), keep it unchanged
 │   ├── mdtools.h / mdtools.c # Markdown tools: Format menu, smart lists, tables, go to heading
 │   ├── mdpreview.h / mdpreview.c # Markdown preview: md4c callbacks -> GtkTextTags in a read-only view
-│   ├── md4c/                 # md4c Markdown parser (MIT), copied unchanged, see md4c/README
+│   ├── mdhtml.h / mdhtml.c   # Markdown -> HTML page (md4c-html + github-markdown-css): export, browser
+│   ├── github-markdown-css/  # github-markdown.css v5.9.0 (MIT), unchanged; made a C string at build time
+│   ├── md4c/                 # md4c parser and HTML renderer (MIT), copied unchanged, see md4c/README
 │   ├── selector.h / selector.c # Code selector (font chooser dialog)
 │   ├── file.h / file.c       # File I/O (open, save, save-as, recent)
 │   ├── encoding.h / encoding.c # Character encoding detection/selection
@@ -160,6 +162,7 @@ This struct is a global (`pub`) accessible from all source files.
 | Syntax highlighting    | `syntax.c`, `highlight/highlight.c`   |
 | Markdown tools         | `mdtools.c` (edits go through `replace_range()`: one undo step each) |
 | Markdown preview       | `mdpreview.c`, `md4c/`                |
+| Markdown HTML export   | `mdhtml.c`, `md4c/md4c-html.c`, `github-markdown-css/` |
 | Unlimited undo/redo    | `undo.c`                              |
 | Encoding selection     | `encoding.c`                          |
 | Drag & drop            | `dnd.c`                               |
