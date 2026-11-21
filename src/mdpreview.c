@@ -56,7 +56,18 @@ typedef struct {
 	gchar *code_lang;
 	gint links;              /* for unique link tag names */
 	gchar *dir;              /* directory of the file, for relative links */
+	const gchar *source;     /* the whole document: text pointers from md4c point into it */
+	gsize source_len;
 } Render;
+
+/* Where pieces of the source ended up in the preview, to open the preview at the cursor. */
+typedef struct {
+	gsize source;            /* byte in the document */
+	gint preview;            /* character offset in the preview */
+} Position;
+static GArray *positions;
+static gint rendered_width;  /* view width the tables were fitted to */
+static gboolean mc_colors;
 
 static GtkTextTag *tag(const gchar *name)
 {
@@ -154,11 +165,71 @@ static void rule_line(GString *out, const gint *widths, gint cols, const gchar *
 	g_string_append_c(out, '\n');
 }
 
-/* The collected table as box-drawing text in a monospace font, like TermMark and leaf. */
+/* How many monospace characters fit across the preview (the editor's width before it is shown). */
+static gint preview_columns(void)
+{
+	GtkWidget *w = gtk_widget_get_allocated_width(preview_view) > 1 ? preview_view : pub->mw->view;
+	PangoContext *ctx = gtk_widget_get_pango_context(preview_view);
+	PangoFontDescription *font = pango_font_description_copy(pango_context_get_font_description(ctx));
+	PangoLayout *layout = pango_layout_new(ctx);
+	gint width, px;
+
+	pango_font_description_set_family(font, "Monospace");
+	pango_layout_set_font_description(layout, font);
+	pango_layout_set_text(layout, "──────────", -1);
+	pango_layout_get_pixel_size(layout, &px, NULL);
+	g_object_unref(layout);
+	pango_font_description_free(font);
+	rendered_width = gtk_widget_get_allocated_width(w);
+	width = rendered_width - 32 - 24; /* view margins, a little room for list indents */
+	return MAX(20, width * 10 / MAX(px, 1));
+}
+
+/* A cell's text in lines of at most `width` columns, broken at spaces (long words are cut). */
+static GPtrArray *wrap_cell(const gchar *text, gint width)
+{
+	GPtrArray *lines = g_ptr_array_new_with_free_func(g_free);
+	gchar **words = g_strsplit(text, " ", -1);
+	GString *line = g_string_new(NULL);
+	gint used = 0;
+
+	for (gchar **w = words; *w; w++) {
+		gint ww = text_width(*w);
+		if (!**w)
+			continue;
+		if (used && used + 1 + ww > width) {
+			g_ptr_array_add(lines, g_string_free(line, FALSE));
+			line = g_string_new(NULL);
+			used = 0;
+		}
+		if (used) {
+			g_string_append_c(line, ' ');
+			used++;
+		}
+		for (const gchar *p = *w; *p; p = g_utf8_next_char(p)) { /* cut words longer than a line */
+			gunichar c = g_utf8_get_char(p);
+			gint cw = g_unichar_iswide(c) ? 2 : g_unichar_iszerowidth(c) ? 0 : 1;
+			if (used + cw > width && used) {
+				g_ptr_array_add(lines, g_string_free(line, FALSE));
+				line = g_string_new(NULL);
+				used = 0;
+			}
+			g_string_append_unichar(line, c);
+			used += cw;
+		}
+	}
+	g_ptr_array_add(lines, g_string_free(line, FALSE));
+	g_strfreev(words);
+	return lines;
+}
+
+/* The collected table as box-drawing text in a monospace font, like TermMark and leaf. Wider than
+ * the window, the widest columns are narrowed (first down to their longest word) and the cells
+ * wrapped; the preview is redone when the window width changes. */
 static void render_table(Render *r)
 {
 	GPtrArray *rows = r->table;
-	gint cols = 0, *widths;
+	gint cols = 0, *widths, *mins, avail;
 	GString *out = g_string_new(NULL);
 
 	for (guint i = 0; i < rows->len; i++)
@@ -166,33 +237,64 @@ static void render_table(Render *r)
 	if (!cols)
 		return;
 	widths = g_new0(gint, cols);
+	mins = g_new0(gint, cols);
 	for (guint i = 0; i < rows->len; i++) {
 		GPtrArray *row = rows->pdata[i];
-		for (guint c = 0; c < row->len; c++)
+		for (guint c = 0; c < row->len; c++) {
+			gchar **words = g_strsplit(row->pdata[c], " ", -1);
 			widths[c] = MAX(widths[c], text_width(row->pdata[c]));
+			for (gchar **w = words; *w; w++)
+				mins[c] = MAX(mins[c], MIN(text_width(*w), 12));
+			g_strfreev(words);
+		}
 	}
+	avail = preview_columns() - (3 * cols + 1);
+	for (gint pass = 0; pass < 2; pass++) { /* shrink the widest column, above its minimum, then above 1 */
+		for (;;) {
+			gint total = 0, best = -1;
+			for (gint c = 0; c < cols; c++) {
+				total += widths[c];
+				if (widths[c] > (pass ? 1 : MAX(mins[c], 1)) && (best < 0 || widths[c] > widths[best]))
+					best = c;
+			}
+			if (total <= avail || best < 0)
+				break;
+			widths[best]--;
+		}
+	}
+
 	block_gap(r);
 	push(r, tag("table")); /* monospace, so the box lines up */
 	rule_line(out, widths, cols, "┌", "─", "┬", "┐");
 	insert_tagged(r, out->str, tag("table-border"));
 	for (guint i = 0; i < rows->len; i++) {
-		GPtrArray *row = rows->pdata[i];
+		GPtrArray *row = rows->pdata[i], **wrapped = g_new0(GPtrArray *, cols);
 		gboolean head = (gint)i < r->header_rows;
-		insert_tagged(r, "│", tag("table-border"));
+		guint height = 1;
 		for (gint c = 0; c < cols; c++) {
-			const gchar *cell = (guint)c < row->len ? row->pdata[c] : "";
-			gint align = c < (gint)r->aligns->len ? g_array_index(r->aligns, gint, c) : MD_ALIGN_DEFAULT;
-			gint pad = widths[c] - text_width(cell);
-			gint left = align == MD_ALIGN_RIGHT ? pad : align == MD_ALIGN_CENTER ? pad / 2 : 0;
-			gchar *text = g_strdup_printf(" %*s%s%*s ", left, "", cell, pad - left, "");
-			if (head)
-				insert_tagged(r, text, tag("bold"));
-			else
-				insert(r, text, -1);
-			g_free(text);
-			insert_tagged(r, "│", tag("table-border"));
+			wrapped[c] = wrap_cell((guint)c < row->len ? row->pdata[c] : "", widths[c]);
+			height = MAX(height, wrapped[c]->len);
 		}
-		insert(r, "\n", 1);
+		for (guint l = 0; l < height; l++) {
+			insert_tagged(r, "│", tag("table-border"));
+			for (gint c = 0; c < cols; c++) {
+				const gchar *cell = l < wrapped[c]->len ? wrapped[c]->pdata[l] : "";
+				gint align = c < (gint)r->aligns->len ? g_array_index(r->aligns, gint, c) : MD_ALIGN_DEFAULT;
+				gint pad = MAX(0, widths[c] - text_width(cell));
+				gint left = align == MD_ALIGN_RIGHT ? pad : align == MD_ALIGN_CENTER ? pad / 2 : 0;
+				gchar *text = g_strdup_printf(" %*s%s%*s ", left, "", cell, pad - left, "");
+				if (head)
+					insert_tagged(r, text, tag("bold"));
+				else
+					insert(r, text, -1);
+				g_free(text);
+				insert_tagged(r, "│", tag("table-border"));
+			}
+			insert(r, "\n", 1);
+		}
+		for (gint c = 0; c < cols; c++)
+			g_ptr_array_unref(wrapped[c]);
+		g_free(wrapped);
 		g_string_truncate(out, 0);
 		if ((gint)i + 1 == r->header_rows)
 			rule_line(out, widths, cols, "╞", "═", "╪", "╡");
@@ -204,6 +306,7 @@ static void render_table(Render *r)
 	}
 	pop(r, tag("table"));
 	g_free(widths);
+	g_free(mins);
 	g_string_free(out, TRUE);
 }
 
@@ -544,6 +647,10 @@ static int text_cb(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size, void *da
 {
 	Render *r = data;
 
+	if (text >= r->source && text < r->source + r->source_len) {
+		Position p = {text - r->source, gtk_text_buffer_get_char_count(pbuf)}; /* tables: their start */
+		g_array_append_val(positions, p);
+	}
 	switch (type) {
 	case MD_TEXT_NULLCHAR: insert(r, "\xef\xbf\xbd", -1); break;
 	case MD_TEXT_BR: insert(r, r->in_table ? " " : "\n", 1); break;
@@ -613,6 +720,10 @@ static void render(void)
 
 	gtk_text_buffer_get_bounds(pub->mw->buffer, &start, &end);
 	text = gtk_text_buffer_get_text(pub->mw->buffer, &start, &end, FALSE);
+	r.source = text;
+	r.source_len = strlen(text);
+	g_array_set_size(positions, 0);
+	rendered_width = 0; /* set again if a table is fitted to the width */
 	gtk_text_buffer_set_text(pbuf, "", 0);
 	r.lists = g_array_new(FALSE, TRUE, sizeof(ListLevel));
 	r.dir = pub->fi->filename ? g_path_get_dirname(pub->fi->filename) : NULL;
@@ -659,6 +770,11 @@ static void cb_tag_added(GtkTextTagTable *table, GtkTextTag *t)
 	g_signal_connect(G_OBJECT(t), "event", G_CALLBACK(cb_tag_event), NULL);
 }
 
+static void set_color(const gchar *name, const gchar *property, const gchar *color)
+{
+	g_object_set(G_OBJECT(tag(name)), property, color, NULL);
+}
+
 static void create_tags(void)
 {
 	GdkRGBA fg;
@@ -666,10 +782,11 @@ static void create_tags(void)
 	/* code colors as in the editor: Atom One Light, or base16-ocean on dark themes */
 	static const gchar *light[] = {NULL, "#a626a4", "#50a14f", "#a0a1a7", "#986801", "#e45649", "#4078f2"};
 	static const gchar *darkc[] = {NULL, "#b48ead", "#a3be8c", "#65737e", "#d08770", "#bf616a", "#8fa1b3"};
+	static const gchar *mc[] = {NULL, "#ffff55", "#00aa00", "#aa5500", "#55ff55", "#55ff55", "#00aaaa"}; /* as syntax.c */
 	static const gdouble scale[] = {1.8, 1.5, 1.3, 1.15, 1.0, 1.0};
 
 	gtk_style_context_get_color(gtk_widget_get_style_context(preview_view), GTK_STATE_FLAG_NORMAL, &fg);
-	dark = 0.299 * fg.red + 0.587 * fg.green + 0.114 * fg.blue > 0.5;
+	dark = mc_colors || 0.299 * fg.red + 0.587 * fg.green + 0.114 * fg.blue > 0.5;
 	for (gint level = 1; level <= 6; level++) {
 		gchar name[4];
 		g_snprintf(name, sizeof name, "h%d", level);
@@ -700,8 +817,121 @@ static void create_tags(void)
 	for (gint kind = HL_KEYWORD; kind <= HL_FUNCTION; kind++) {
 		gchar name[8];
 		g_snprintf(name, sizeof name, "hl%d", kind);
-		gtk_text_buffer_create_tag(pbuf, name, "foreground", dark ? darkc[kind] : light[kind], NULL);
+		gtk_text_buffer_create_tag(pbuf, name, "foreground", mc_colors ? mc[kind] : dark ? darkc[kind] : light[kind], NULL);
 	}
+	if (mc_colors) { /* the colors of mc's markdown.syntax, as in the editor */
+		for (gint level = 1; level <= 6; level++) {
+			gchar name[4];
+			g_snprintf(name, sizeof name, "h%d", level);
+			set_color(name, "foreground", "#ff5555");
+		}
+		set_color("bold", "foreground", "#ffffff");
+		set_color("italic", "foreground", "#ffffff");
+		set_color("code", "foreground", "#00aaaa");
+		set_color("code", "background", "#000080");
+		set_color("code-block", "paragraph-background", "#000080");
+		set_color("link", "foreground", "#ffff55");
+		set_color("quote", "foreground", "#55ff55");
+		set_color("marker", "foreground", "#00aa00");
+		set_color("admonition", "foreground", "#ffff55");
+		set_color("table-border", "foreground", "#00aaaa");
+		set_color("mark", "background", "#aa5500");
+		set_color("rule", "foreground", "#00aaaa");
+	}
+}
+
+static void collect_tags(GtkTextTag *t, gpointer data)
+{
+	*(GSList **)data = g_slist_prepend(*(GSList **)data, t);
+}
+
+/* Options -> Midnight Commander Colors: the preview in mc's colors too. */
+void mdpreview_set_mc_colors(gboolean on)
+{
+	static GtkCssProvider *css;
+	GtkStyleContext *context = gtk_widget_get_style_context(preview_view);
+	GSList *tags = NULL;
+
+	mc_colors = on;
+	if (!css) {
+		css = gtk_css_provider_new();
+		gtk_css_provider_load_from_data(css, /* as syntax.c */
+			"textview text, textview border { background-color: #0000aa; color: #aaaaaa; }"
+			"textview text selection { background-color: #00aaaa; color: #000000; }", -1, NULL);
+	}
+	if (on)
+		gtk_style_context_add_provider(context, GTK_STYLE_PROVIDER(css), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	else
+		gtk_style_context_remove_provider(context, GTK_STYLE_PROVIDER(css));
+	if (!tag("bold"))
+		return; /* the tags are made at the first preview */
+	gtk_text_tag_table_foreach(gtk_text_buffer_get_tag_table(pbuf), collect_tags, &tags);
+	for (GSList *l = tags; l; l = l->next)
+		gtk_text_tag_table_remove(gtk_text_buffer_get_tag_table(pbuf), l->data);
+	g_slist_free(tags);
+	create_tags();
+	if (shown)
+		render();
+}
+
+/* A place in the source to show in the preview, and its height in the window (0 top, 1 bottom). */
+static gsize target_byte;
+static gdouble target_yalign;
+
+static gboolean cb_scroll(gpointer data)
+{
+	GtkTextIter iter;
+	gint preview = 0;
+
+	(void)data;
+	for (guint i = 0; i < positions->len && g_array_index(positions, Position, i).source <= target_byte; i++)
+		preview = g_array_index(positions, Position, i).preview;
+	gtk_text_buffer_get_iter_at_offset(pbuf, &iter, preview);
+	gtk_text_buffer_place_cursor(pbuf, &iter);
+	gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(preview_view), gtk_text_buffer_get_insert(pbuf), 0, TRUE, 0, target_yalign);
+	return G_SOURCE_REMOVE;
+}
+
+/* After the preview is shown and laid out. */
+static void scroll_to_target(void)
+{
+	g_idle_add_full(G_PRIORITY_LOW, cb_scroll, NULL, NULL);
+}
+
+static guint resize_id;
+static gint64 shown_time;
+
+/* Redoes the tables for the new width, keeping the source at the top of the window there. */
+static gboolean cb_resize(gpointer data)
+{
+	GdkRectangle visible;
+	GtkTextIter top;
+	gint offset;
+
+	(void)data;
+	resize_id = 0;
+	if (!shown)
+		return G_SOURCE_REMOVE;
+	if (g_get_monotonic_time() - shown_time > G_USEC_PER_SEC) { /* else: still the editor's cursor */
+		gtk_text_view_get_visible_rect(GTK_TEXT_VIEW(preview_view), &visible);
+		gtk_text_view_get_iter_at_location(GTK_TEXT_VIEW(preview_view), &top, visible.x, visible.y);
+		offset = gtk_text_iter_get_offset(&top);
+		target_byte = 0;
+		for (guint i = 0; i < positions->len && g_array_index(positions, Position, i).preview <= offset; i++)
+			target_byte = g_array_index(positions, Position, i).source;
+		target_yalign = 0;
+	}
+	render();
+	scroll_to_target();
+	return G_SOURCE_REMOVE;
+}
+
+/* Tables are fitted to the width: redo them when it changes. */
+static void cb_size_allocate(GtkWidget *widget, GtkAllocation *allocation)
+{
+	(void)widget;
+	if (shown && rendered_width && allocation->width != rendered_width && !resize_id)
+		resize_id = g_timeout_add(100, cb_resize, NULL);
 }
 
 /* Builds the hidden preview next to the editor's scrolled window. */
@@ -718,6 +948,8 @@ GtkWidget *mdpreview_create(void)
 	gtk_text_view_set_pixels_below_lines(GTK_TEXT_VIEW(preview_view), 2);
 	pbuf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(preview_view));
 	g_signal_connect(G_OBJECT(gtk_text_buffer_get_tag_table(pbuf)), "tag-added", G_CALLBACK(cb_tag_added), NULL);
+	g_signal_connect(G_OBJECT(preview_view), "size-allocate", G_CALLBACK(cb_size_allocate), NULL);
+	positions = g_array_new(FALSE, FALSE, sizeof(Position));
 
 	preview_sw = gtk_scrolled_window_new(NULL, NULL);
 	gtk_widget_set_hexpand(preview_sw, TRUE);
@@ -748,6 +980,27 @@ static void cb_changed(GtkTextBuffer *buffer)
 	}
 }
 
+
+/* Scrolls the preview to what is at the editor's cursor, at the same height in the window. */
+static void scroll_to_editor_cursor(void)
+{
+	GtkTextView *editor = GTK_TEXT_VIEW(pub->mw->view);
+	GtkTextIter start, cursor;
+	GdkRectangle visible, location;
+	gchar *before;
+
+	gtk_text_buffer_get_start_iter(pub->mw->buffer, &start);
+	gtk_text_buffer_get_iter_at_mark(pub->mw->buffer, &cursor, gtk_text_buffer_get_insert(pub->mw->buffer));
+	before = gtk_text_buffer_get_text(pub->mw->buffer, &start, &cursor, FALSE);
+	target_byte = strlen(before);
+	g_free(before);
+	gtk_text_view_get_visible_rect(editor, &visible);
+	gtk_text_view_get_iter_location(editor, &cursor, &location);
+	target_yalign = visible.height > 0 ? CLAMP((gdouble)(location.y - visible.y) / visible.height, 0, 1) : 0;
+	shown_time = g_get_monotonic_time();
+	scroll_to_target();
+}
+
 /* Shows the preview instead of the editor, or back. Keeps the Format -> Preview toggle in step. */
 void mdpreview_show(gboolean on)
 {
@@ -772,6 +1025,7 @@ void mdpreview_show(gboolean on)
 	shown = on;
 	if (on) {
 		render();
+		scroll_to_editor_cursor();
 		gtk_widget_hide(editor_sw);
 		gtk_widget_show(preview_sw);
 		gtk_widget_grab_focus(preview_view);

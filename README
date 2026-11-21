@@ -59,8 +59,8 @@ Features
   * Options -> Midnight Commander Colors: the text area in mcedit's colors
     (blue background, mc syntax colors), whatever the GTK theme
   * Recent files, kept in GTK's recent files list
-  * Markdown (.md): Format menu with Preview (Shift+Ctrl+M, rendered by
-    md4c), bold/italic/strikethrough/code/link (Ctrl+B, Ctrl+I, Ctrl+`,
+  * Markdown (.md): Format menu and toolbar with Preview (Shift+Ctrl+M,
+    rendered by md4c, opens at the cursor, tables fitted to the window), bold/italic/strikethrough/code/link (Ctrl+B, Ctrl+I, Ctrl+`,
     Ctrl+K), headings (Ctrl+1..6), lists, tasks, quotes, code blocks, rules,
     table insertion and alignment (Shift+Ctrl+T); smart lists (Enter
     continues an item, Tab/Shift+Tab nest it, Ctrl+Enter ticks a task);

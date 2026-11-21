@@ -22,6 +22,7 @@
 
 GtkWidget *mdpreview_create(void);
 void mdpreview_show(gboolean on);
+void mdpreview_set_mc_colors(gboolean on);
 void on_md_preview(void);
 
 #endif /* _MDPREVIEW_H */
