@@ -70,7 +70,7 @@ Features
     Open in Browser (Shift+Ctrl+B, $BROWSER or the default browser) and
     Export to HTML (Shift+Ctrl+E) in GitHub's style (also without a window:
     l3afpad --html FROM.md [TO.html]), bold/italic/strikethrough/code/link
-    (Ctrl+B, Ctrl+I, Ctrl+`, Ctrl+K), Insert Image (Shift+Ctrl+I), headings (Ctrl+1..6), lists, tasks, quotes, code blocks, rules,
+    (Ctrl+B, Ctrl+I, Ctrl+`, Ctrl+K), Insert Image (Shift+Ctrl+I), headings (Ctrl+1..6), lists, tasks, quotes, note blocks (> [!NOTE], TIP, WARNING), code blocks, rules,
     table insertion and alignment (Shift+Ctrl+T); smart lists (Enter
     continues an item, Tab/Shift+Tab nest it, Ctrl+Enter ticks a task);
     Search -> Go to Heading (Shift+Ctrl+J), in the editor or the preview

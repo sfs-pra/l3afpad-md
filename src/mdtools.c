@@ -547,6 +547,45 @@ void on_md_numbered(void) { toggle_list(LIST_NUMBERED); }
 void on_md_task(void) { toggle_list(LIST_TASK); }
 void on_md_quote(void) { toggle_list(LIST_QUOTE); }
 
+/* Format -> Note Block: the selected lines (or an empty one) as a GitHub note block
+ * "> [!NOTE]"; on a block's first line, only its type changes. */
+void on_md_note(GtkAction *action)
+{
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	const gchar *name = gtk_action_get_name(action); /* "MdNote", "MdTip", "MdWarning" */
+	G_GNUC_END_IGNORE_DEPRECATIONS
+	const gchar *type = !strcmp(name, "MdTip") ? "TIP" : !strcmp(name, "MdWarning") ? "WARNING" : "NOTE";
+	gint first, last, end;
+	gchar *t, *s, *close;
+	GString *out = g_string_new(NULL);
+
+	selected_lines(&first, &last);
+	t = line_text(first);
+	s = t + strspn(t, " ");
+	if (g_str_has_prefix(s, "> [!") && (close = strchr(s, ']'))) { /* already a note block */
+		gint at = line_start(first) + g_utf8_pointer_to_offset(t, s + 4);
+		replace_range(at, at + g_utf8_pointer_to_offset(s + 4, close), type);
+		select_range(at, at + strlen(type));
+		g_free(t);
+		g_string_free(out, TRUE);
+		return;
+	}
+	g_free(t);
+	g_string_append_printf(out, "> [!%s]", type);
+	for (gint line = first; line <= last; line++) {
+		t = line_text(line);
+		if (t[strspn(t, " ")] == '>') /* already quoted: becomes the block's body */
+			g_string_append_printf(out, "\n%s", t);
+		else
+			g_string_append_printf(out, "\n>%s%s", *t || first == last ? " " : "", t);
+		g_free(t);
+	}
+	replace_range(line_start(first), line_end(last), out->str);
+	end = line_start(first) + g_utf8_strlen(out->str, -1);
+	select_range(end, end); /* typing goes on in the block */
+	g_string_free(out, TRUE);
+}
+
 /* Puts ``` lines around the selected lines, or removes them if they are already there. */
 void on_md_code_block(void)
 {

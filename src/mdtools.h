@@ -33,6 +33,7 @@ void on_md_bullet(void);
 void on_md_numbered(void);
 void on_md_task(void);
 void on_md_quote(void);
+void on_md_note(GtkAction *action);
 void on_md_code_block(void);
 void on_md_rule(void);
 void on_md_table(void);

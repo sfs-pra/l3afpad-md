@@ -99,6 +99,10 @@ static GtkActionEntry markdown_items[] =
 	{ "MdNumbered", "view-list-ordered", N_("_Numbered List"), NULL, NULL, G_CALLBACK(on_md_numbered) },
 	{ "MdTask", "object-select", N_("_Task List"), NULL, NULL, G_CALLBACK(on_md_task) },
 	{ "MdQuote", "format-indent-more", N_("_Quote"), NULL, NULL, G_CALLBACK(on_md_quote) },
+	{ "MdNoteBlock", NULL, N_("Note Bloc_k"), NULL, NULL, NULL },
+	{ "MdNote", "dialog-information", N_("_Note"), NULL, NULL, G_CALLBACK(on_md_note) },
+	{ "MdTip", NULL, N_("_Tip"), NULL, NULL, G_CALLBACK(on_md_note) },
+	{ "MdWarning", NULL, N_("_Warning"), NULL, NULL, G_CALLBACK(on_md_note) },
 	{ "MdCodeBlock", NULL, N_("Code Bl_ock"), NULL, NULL, G_CALLBACK(on_md_code_block) },
 	{ "MdRule", "list-remove", N_("Horizontal _Rule"), NULL, NULL, G_CALLBACK(on_md_rule) },
 	{ "MdTable", "x-office-spreadsheet", N_("Insert T_able..."), NULL, NULL, G_CALLBACK(on_md_table) },
@@ -208,6 +212,11 @@ static const gchar *ui_info =
 "      <menuitem action='MdNumbered'/>"
 "      <menuitem action='MdTask'/>"
 "      <menuitem action='MdQuote'/>"
+"      <menu action='MdNoteBlock'>"
+"        <menuitem action='MdNote'/>"
+"        <menuitem action='MdTip'/>"
+"        <menuitem action='MdWarning'/>"
+"      </menu>"
 "      <menuitem action='MdCodeBlock'/>"
 "      <separator/>"
 "      <menuitem action='MdRule'/>"
@@ -258,6 +267,7 @@ static const gchar *ui_info =
 "    <toolitem action='MdNumbered'/>"
 "    <toolitem action='MdTask'/>"
 "    <toolitem action='MdQuote'/>"
+"    <toolitem action='MdNote'/>"
 "    <toolitem action='MdCodeBlock'/>"
 "    <separator/>"
 "    <toolitem action='MdRule'/>"

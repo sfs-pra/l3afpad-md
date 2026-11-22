@@ -41,6 +41,7 @@ static const char page_css[] =
 	"@media (max-width: 767px) { .markdown-body { padding: 15px; } }\n"
 	".markdown-body div[class^=\"admonition-\"] { padding: 0 1em; margin-bottom: 16px; border-left: .25em solid #1f6feb; }\n"
 	".markdown-body .admonition-warning, .markdown-body .admonition-caution { border-left-color: #d29922 !important; }\n"
+	".markdown-body .admonition-tip { border-left-color: #1a7f37 !important; }\n"
 	".markdown-body .admonition-title { font-weight: 600; text-transform: capitalize; margin: .5em 0 0; }\n";
 
 static void append(const MD_CHAR *text, MD_SIZE size, void *data)

@@ -1306,11 +1306,16 @@ static void follow_editor(void)
 		follow_id = g_idle_add_full(G_PRIORITY_LOW, cb_follow, NULL, NULL);
 }
 
+/* The preview moves in the same frame as the editor; once GTK has laid out lines that came
+ * into view, it is put right again. Not between a rendering and its layout. */
 static void cb_editor_scrolled(GtkAdjustment *adjustment)
 {
 	(void)adjustment;
-	if (shown && !replace)
+	if (shown && !replace) {
+		if (!frozen && !update_id && !resize_id && !follow_id)
+			cb_follow(NULL);
 		follow_editor();
+	}
 }
 
 static gboolean cb_place_divider(gpointer data)
