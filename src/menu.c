@@ -118,6 +118,38 @@ static const gchar *markdown_short_labels[][2] = {
 	{ "MdHeading1", "H1" }, { "MdHeading2", "H2" }, { "MdHeading3", "H3" },
 };
 
+/* Icon themes differ (PMaterial has no list icons, for one): the first icon the theme has is
+ * used, else the text. */
+static const gchar *markdown_icons[][4] = {
+	{ "MdOutline", "sidebar-show", "view-list", "☰" },
+	{ "MdPreview", "document-print-preview", "view-fullscreen", "◉" },
+	{ "MdSplit", "view-dual", "view-restore", "◫" },
+	{ "MdBrowser", "web-browser", "applications-internet", "www" },
+	{ "MdBold", "format-text-bold", NULL, "B" },
+	{ "MdItalic", "format-text-italic", NULL, "I" },
+	{ "MdStrike", "format-text-strikethrough", NULL, "S" },
+	{ "MdLink", "insert-link", "emblem-symbolic-link", "link" },
+	{ "MdImage", "insert-image", "image-x-generic", "img" },
+	{ "MdBullet", "view-list-bullet", "format-list-unordered", "•" },
+	{ "MdNumbered", "view-list-ordered", "format-list-ordered", "1." },
+	{ "MdTask", "object-select", "emblem-default", "☑" },
+	{ "MdQuote", "format-indent-more", NULL, "»" },
+	{ "MdNote", "dialog-information", NULL, "ℹ" },
+	{ "MdRule", "list-remove", NULL, "—" },
+	{ "MdTable", "x-office-spreadsheet", "format-justify-fill", "▦" },
+	{ "MdAlignTable", "format-justify-fill", "format-justify-left", "▤" },
+	{ "MdGotoHeading", "go-jump", "go-next", "§" },
+};
+
+static gboolean has_icon(GtkIconTheme *theme, const gchar *name)
+{
+	gchar *symbolic = g_strconcat(name, "-symbolic", NULL);
+	gboolean found = gtk_icon_theme_has_icon(theme, name) || gtk_icon_theme_has_icon(theme, symbolic);
+
+	g_free(symbolic);
+	return found;
+}
+
 static GtkToggleActionEntry markdown_toggles[] =
 {
 	{ "MdPreview", "document-print-preview", N_("_Preview"), "<shift><control>M", NULL, G_CALLBACK(on_md_preview), FALSE },
@@ -326,6 +358,20 @@ GtkUIManager *create_menu_bar(GtkWidget *window)
 		GtkAction *a = gtk_action_group_get_action(markdown_actions, markdown_short_labels[i][0]);
 		gtk_action_set_short_label(a, markdown_short_labels[i][1]);
 		gtk_action_set_is_important(a, TRUE); /* the label is shown next to (here: instead of) the icon */
+	}
+	for (guint i = 0; i < G_N_ELEMENTS(markdown_icons); i++) {
+		GtkAction *a = gtk_action_group_get_action(markdown_actions, markdown_icons[i][0]);
+		GtkIconTheme *theme = gtk_icon_theme_get_default();
+		if (has_icon(theme, markdown_icons[i][1]))
+			continue;
+		gtk_action_set_stock_id(a, NULL); /* the entries' "stock_id" is the icon name */
+		if (markdown_icons[i][2] && has_icon(theme, markdown_icons[i][2]))
+			gtk_action_set_icon_name(a, markdown_icons[i][2]);
+		else {
+			gtk_action_set_icon_name(a, NULL);
+			gtk_action_set_short_label(a, markdown_icons[i][3]);
+			gtk_action_set_is_important(a, TRUE);
+		}
 	}
 	gtk_ui_manager_add_ui_from_string(ifactory, ui_info, -1, NULL);
 	{

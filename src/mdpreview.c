@@ -68,6 +68,7 @@ typedef struct {
 	gsize source_len;
 	guint images;            /* per open image, innermost in bit 0: shown as a picture */
 	gint hide_text;          /* inside pictures: their alt text is not shown */
+	GArray *line_source;     /* in a table or code block: source byte of each row or line */
 } Render;
 
 /* Where pieces of the source ended up in the preview, to open the preview at the cursor. */
@@ -308,6 +309,15 @@ static GPtrArray *wrap_cell(const gchar *text, gint width)
 	return lines;
 }
 
+/* Where row or line `i` of the table or code block being laid out starts in the preview. */
+static void place_line(Render *r, guint i)
+{
+	if (r->line_source && i < r->line_source->len) {
+		Position p = {g_array_index(r->line_source, gsize, i), gtk_text_buffer_get_char_count(pbuf)};
+		g_array_append_val(positions, p);
+	}
+}
+
 /* The collected table as box-drawing text in a monospace font, like TermMark and leaf. Wider than
  * the window, the widest columns are narrowed (first down to their longest word) and the cells
  * wrapped; the preview is redone when the window width changes. */
@@ -360,6 +370,7 @@ static void render_table(Render *r)
 			wrapped[c] = wrap_cell((guint)c < row->len ? row->pdata[c] : "", widths[c]);
 			height = MAX(height, wrapped[c]->len);
 		}
+		place_line(r, i);
 		for (guint l = 0; l < height; l++) {
 			insert_tagged(r, "│", tag("table-border"));
 			for (gint c = 0; c < cols; c++) {
@@ -410,6 +421,7 @@ static void render_code(Render *r)
 	push(r, tag("code-block"));
 	for (gsize i = 0; i < n; i++) {
 		hl_span spans[256];
+		place_line(r, i);
 		size_t count = hl_line(lang, lines[i], strlen(lines[i]), &state, spans, G_N_ELEMENTS(spans));
 		size_t at = 0;
 		for (size_t s = 0; s < count; s++) {
@@ -498,6 +510,7 @@ static int enter_block(MD_BLOCKTYPE type, void *detail, void *data)
 		block_gap(r);
 		r->in_code = TRUE;
 		r->code = g_string_new(NULL);
+		r->line_source = g_array_new(FALSE, FALSE, sizeof(gsize));
 		r->code_lang = code->lang.size ? attr(&code->lang) : NULL;
 		break;
 	}
@@ -510,6 +523,7 @@ static int enter_block(MD_BLOCKTYPE type, void *detail, void *data)
 		r->table = g_ptr_array_new_with_free_func((GDestroyNotify)g_ptr_array_unref);
 		r->aligns = g_array_new(FALSE, TRUE, sizeof(gint));
 		r->header_rows = ((MD_BLOCK_TABLE_DETAIL *)detail)->head_row_count;
+		r->line_source = g_array_new(FALSE, FALSE, sizeof(gsize));
 		break;
 	case MD_BLOCK_TR:
 		g_ptr_array_add(r->table, g_ptr_array_new_with_free_func(g_free));
@@ -586,6 +600,7 @@ static int leave_block(MD_BLOCKTYPE type, void *detail, void *data)
 	case MD_BLOCK_CODE:
 		r->in_code = FALSE;
 		render_code(r);
+		g_clear_pointer(&r->line_source, g_array_unref);
 		g_string_free(r->code, TRUE);
 		g_free(r->code_lang);
 		r->code_lang = NULL;
@@ -601,6 +616,7 @@ static int leave_block(MD_BLOCKTYPE type, void *detail, void *data)
 	case MD_BLOCK_TABLE:
 		r->in_table = FALSE;
 		render_table(r);
+		g_clear_pointer(&r->line_source, g_array_unref);
 		g_ptr_array_unref(r->table);
 		g_array_free(r->aligns, TRUE);
 		break;
@@ -747,8 +763,17 @@ static int text_cb(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size, void *da
 	Render *r = data;
 
 	if (text >= r->source && text < r->source + r->source_len) {
-		Position p = {text - r->source, gtk_text_buffer_get_char_count(pbuf)}; /* tables: their start */
-		g_array_append_val(positions, p);
+		gsize at = text - r->source;
+		if (r->line_source) { /* table rows and code lines are placed when the block is laid out */
+			if (r->in_table) /* a row without text gets the next one's place */
+				while (r->line_source->len < r->table->len)
+					g_array_append_val(r->line_source, at);
+			else if (!r->code->len || r->code->str[r->code->len - 1] == '\n')
+				g_array_append_val(r->line_source, at);
+		} else {
+			Position p = {at, gtk_text_buffer_get_char_count(pbuf)}; /* front matter: its start */
+			g_array_append_val(positions, p);
+		}
 	}
 	switch (type) {
 	case MD_TEXT_NULLCHAR: insert(r, "\xef\xbf\xbd", -1); break;
@@ -968,6 +993,9 @@ static void create_tags(void)
 		set_color("mark", "background", "#aa5500");
 		set_color("rule", "foreground", "#00aaaa");
 	}
+	/* split view: the block at the editor's cursor; created last, it is over the others */
+	gtk_text_buffer_create_tag(pbuf, "current", "paragraph-background",
+		mc_colors == MC_COLORS_DARKFAR ? "#2a2a2a" : mc_colors ? "#1515c0" : dark ? "#3b3a28" : "#fff6c4", NULL);
 }
 
 static void collect_tags(GtkTextTag *t, gpointer data)
@@ -1006,20 +1034,34 @@ void mdpreview_set_mc_colors(gint scheme)
 static gsize target_byte, target_line_start, target_line_end;
 static gdouble target_yalign;
 
+/* Where the text at source byte `at`, on the line [line_start, line_end], is in the preview. */
+static gint preview_offset_for(gsize at, gsize line_start, gsize line_end)
+{
+	gint preview = 0;
+	guint lo = 0, hi = positions->len;
+
+	while (lo < hi) { /* lo: the first position after `at` */
+		guint mid = (lo + hi) / 2;
+		if (g_array_index(positions, Position, mid).source <= at)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	if (lo > 0)
+		preview = g_array_index(positions, Position, lo - 1).preview;
+	/* at the start of a line ("## Title", "- item") the text is further on the same line */
+	if (lo < positions->len && g_array_index(positions, Position, lo).source <= line_end
+		&& (lo == 0 || g_array_index(positions, Position, lo - 1).source < line_start))
+		preview = g_array_index(positions, Position, lo).preview;
+	return preview;
+}
+
 static gboolean cb_scroll(gpointer data)
 {
 	GtkTextIter iter;
-	gint preview = 0;
-	guint i;
 
 	(void)data;
-	for (i = 0; i < positions->len && g_array_index(positions, Position, i).source <= target_byte; i++)
-		preview = g_array_index(positions, Position, i).preview;
-	/* at the start of a line ("## Title", "- item") the text is further on the same line */
-	if (i < positions->len && g_array_index(positions, Position, i).source <= target_line_end
-		&& (i == 0 || g_array_index(positions, Position, i - 1).source < target_line_start))
-		preview = g_array_index(positions, Position, i).preview;
-	gtk_text_buffer_get_iter_at_offset(pbuf, &iter, preview);
+	gtk_text_buffer_get_iter_at_offset(pbuf, &iter, preview_offset_for(target_byte, target_line_start, target_line_end));
 	gtk_text_buffer_place_cursor(pbuf, &iter);
 	gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(preview_view), gtk_text_buffer_get_insert(pbuf), 0, TRUE, 0, target_yalign);
 	return G_SOURCE_REMOVE;
@@ -1034,6 +1076,7 @@ static void scroll_to_target(void)
 static guint resize_id;
 static gint64 shown_time;
 static void follow_editor(void);
+static void mark_current(void);
 
 /* Split view: the window is not painted between a new rendering and the preview's scroll to the
  * editor, which can only happen once GTK has laid the new text out; else it jumps for a frame. */
@@ -1070,6 +1113,7 @@ static gboolean cb_resize(gpointer data)
 		freeze_preview();
 		render();
 		follow_editor();
+		mark_current();
 		return G_SOURCE_REMOVE;
 	}
 	if (g_get_monotonic_time() - shown_time > G_USEC_PER_SEC) { /* else: still the editor's cursor */
@@ -1134,8 +1178,10 @@ static gboolean cb_update(gpointer data)
 		if (!replace)
 			freeze_preview(); /* split view: shown again once it follows the editor */
 		render();
-		if (!replace)
+		if (!replace) {
 			follow_editor();
+			mark_current();
+		}
 	}
 	return G_SOURCE_REMOVE;
 }
@@ -1211,6 +1257,56 @@ void mdpreview_show_cursor(void)
 		target_cursor(0);
 }
 
+static guint mark_id;
+
+/* Split view: the block (paragraph, heading, list item, table row, code line) the editor's
+ * cursor is in, marked in the preview. Nothing on a blank line. */
+static gboolean cb_mark_current(gpointer data)
+{
+	GtkTextIter start, end, cursor, line_start, line_end;
+	GtkTextTag *current = tag("current");
+	gsize line_byte;
+	gchar *part;
+
+	(void)data;
+	mark_id = 0;
+	if (!current)
+		return G_SOURCE_REMOVE; /* no tags before the first preview */
+	gtk_text_buffer_get_bounds(pbuf, &start, &end);
+	gtk_text_buffer_remove_tag(pbuf, current, &start, &end);
+	if (!shown || replace)
+		return G_SOURCE_REMOVE;
+	gtk_text_buffer_get_iter_at_mark(pub->mw->buffer, &cursor, gtk_text_buffer_get_insert(pub->mw->buffer));
+	line_start = line_end = cursor;
+	gtk_text_iter_set_line_offset(&line_start, 0);
+	if (!gtk_text_iter_ends_line(&line_end))
+		gtk_text_iter_forward_to_line_end(&line_end);
+	if (gtk_text_iter_equal(&line_start, &line_end))
+		return G_SOURCE_REMOVE;
+	line_byte = byte_offset(&line_start);
+	part = gtk_text_buffer_get_text(pub->mw->buffer, &line_start, &cursor, FALSE);
+	gtk_text_buffer_get_iter_at_offset(pbuf, &start, preview_offset_for(line_byte + strlen(part), line_byte,
+		line_byte + gtk_text_iter_get_line_index(&line_end)));
+	g_free(part);
+	gtk_text_iter_set_line_offset(&start, 0);
+	end = start;
+	gtk_text_iter_forward_line(&end);
+	gtk_text_buffer_apply_tag(pbuf, current, &start, &end);
+	return G_SOURCE_REMOVE;
+}
+
+static void mark_current(void)
+{
+	if (!mark_id)
+		mark_id = g_idle_add(cb_mark_current, NULL);
+}
+
+static void cb_editor_mark_set(GtkTextBuffer *buffer, GtkTextIter *iter, GtkTextMark *mark)
+{
+	(void)iter;
+	if (mark == gtk_text_buffer_get_insert(buffer) && shown && !replace)
+		mark_current();
+}
 /* ---- what is shown ------------------------------------------------------------------------ */
 
 
@@ -1360,6 +1456,7 @@ static void update_view(gboolean cursor)
 		g_signal_connect(G_OBJECT(gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(pub->mw->view))),
 			"value-changed", G_CALLBACK(cb_editor_scrolled), NULL);
 		g_signal_connect(G_OBJECT(paned()), "size-allocate", G_CALLBACK(cb_paned_allocated), NULL);
+		g_signal_connect(G_OBJECT(pub->mw->buffer), "mark-set", G_CALLBACK(cb_editor_mark_set), NULL);
 		create_tags();
 		connected = TRUE;
 	}
@@ -1379,6 +1476,7 @@ static void update_view(gboolean cursor)
 		follow_editor();
 	}
 	gtk_widget_grab_focus(want_editor ? pub->mw->view : preview_view);
+	mark_current(); /* on in the split view, off otherwise */
 }
 
 /* Format -> Preview on or off; keeps the menu toggle in step. */
