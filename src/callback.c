@@ -189,6 +189,7 @@ void on_file_print(void)
 void on_file_close(void)
 {
 	if (!check_text_modification()) {
+		position_remember();
 		force_block_cb_modified_changed(pub->mw->view);
 		gtk_text_buffer_set_text(pub->mw->buffer, "", 0);
 		gtk_text_buffer_set_modified(pub->mw->buffer, FALSE);
@@ -210,6 +211,7 @@ void on_file_close(void)
 void on_file_quit(void)
 {
 	if (!check_text_modification()) {
+		position_remember();
 		save_config_file();
 		gtk_main_quit();
 	}
@@ -431,6 +433,87 @@ void on_option_toggle_menubar(void)
 	if (menubar_widget)
 		gtk_widget_set_visible(menubar_widget, !gtk_widget_get_visible(menubar_widget));
 G_GNUC_END_IGNORE_DEPRECATIONS
+}
+
+/* Help -> Keyboard Shortcuts (F1): the keys, menus' and the ones no menu shows. Keys in "<...>"
+ * form are shown as GTK names them in the menus, the others are translated text. */
+void on_help_shortcuts(void)
+{
+	static const gchar *keys[][2] = {
+		{ NULL, N_("Files") },
+		{ "<control>N", N_("New window") }, { "<control>O", N_("Open") }, { "<control>S", N_("Save") },
+		{ "<shift><control>S", N_("Save as") }, { "<control>W", N_("Close the file") },
+		{ "<control>P", N_("Print") }, { "<control>Q", N_("Quit") },
+		{ NULL, N_("Editing and search") },
+		{ "<control>Z", N_("Undo") }, { "<shift><control>Z", N_("Redo (also Ctrl+Y)") },
+		{ "<control>F", N_("Find") }, { "<control>G", N_("Find next (also F3)") },
+		{ "<shift><control>G", N_("Find previous (also Shift+F3)") }, { "<control>H", N_("Replace (also Ctrl+R)") },
+		{ "<control>J", N_("Go to line") },
+		{ NULL, N_("Window") },
+		{ "<control>M", N_("Hide or show the menu bar") }, { "<control>T", N_("Always on top") },
+		{ NULL, N_("Markdown: view") },
+		{ "<shift><control>M", N_("Preview instead of the editor") },
+		{ "<shift><control>D", N_("Editor and preview side by side") },
+		{ "<shift><control>O", N_("Outline of the headings") },
+		{ "<shift><control>J", N_("Go to a heading") },
+		{ "<shift><control>B", N_("Open in the browser") }, { "<shift><control>E", N_("Export to HTML") },
+		{ NULL, N_("Markdown: editing") },
+		{ "<control>B", N_("Bold") }, { "<control>I", N_("Italic") }, { "<control>grave", N_("Code") },
+		{ "<control>K", N_("Link") }, { "<shift><control>I", N_("Image") },
+		{ N_("Ctrl+1 … Ctrl+6"), N_("Heading 1 … 6") },
+		{ N_("Enter"), N_("In a list: the next item; on an empty item: the end of the list") },
+		{ N_("Tab, Shift+Tab"), N_("In a list: nest or unnest the item") },
+		{ N_("Ctrl+Enter"), N_("On a task: tick it; in a table: a new row") },
+		{ N_("Tab, Shift+Tab"), N_("In a table: the next or previous cell") },
+		{ "<shift><control>T", N_("Align the table") },
+		{ N_("Ctrl+V"), N_("An image on the clipboard: saved next to the document and inserted") },
+		{ N_("Click"), N_("In the preview: the editor's cursor goes there") },
+	};
+	GtkWidget *dialog = gtk_dialog_new_with_buttons(_("Keyboard Shortcuts"), GTK_WINDOW(pub->mw->window),
+		GTK_DIALOG_DESTROY_WITH_PARENT, _("_Close"), GTK_RESPONSE_CLOSE, NULL);
+	GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL), *grid = gtk_grid_new();
+	gint row = 0;
+
+	gtk_grid_set_column_spacing(GTK_GRID(grid), 18);
+	gtk_grid_set_row_spacing(GTK_GRID(grid), 3);
+	gtk_container_set_border_width(GTK_CONTAINER(grid), 12);
+	for (guint i = 0; i < G_N_ELEMENTS(keys); i++) {
+		GtkWidget *key, *what;
+		if (!keys[i][0]) { /* a section */
+			gchar *markup = g_markup_printf_escaped("<b>%s</b>", _(keys[i][1]));
+			what = gtk_label_new(NULL);
+			gtk_label_set_markup(GTK_LABEL(what), markup);
+			gtk_widget_set_halign(what, GTK_ALIGN_START);
+			gtk_widget_set_margin_top(what, row ? 10 : 0);
+			gtk_grid_attach(GTK_GRID(grid), what, 0, row++, 2, 1);
+			g_free(markup);
+			continue;
+		}
+		if (keys[i][0][0] == '<') {
+			guint keyval;
+			GdkModifierType mods;
+			gchar *label;
+			gtk_accelerator_parse(keys[i][0], &keyval, &mods);
+			label = gtk_accelerator_get_label(keyval, mods);
+			key = gtk_label_new(label);
+			g_free(label);
+		} else
+			key = gtk_label_new(_(keys[i][0]));
+		what = gtk_label_new(_(keys[i][1]));
+		gtk_widget_set_halign(key, GTK_ALIGN_START);
+		gtk_widget_set_halign(what, GTK_ALIGN_START);
+		gtk_label_set_line_wrap(GTK_LABEL(what), TRUE);
+		gtk_label_set_xalign(GTK_LABEL(what), 0);
+		gtk_grid_attach(GTK_GRID(grid), key, 0, row, 1, 1);
+		gtk_grid_attach(GTK_GRID(grid), what, 1, row++, 1, 1);
+	}
+	gtk_container_add(GTK_CONTAINER(sw), grid);
+	gtk_widget_set_vexpand(sw, TRUE);
+	gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(dialog))), sw);
+	gtk_window_set_default_size(GTK_WINDOW(dialog), 560, 520);
+	gtk_widget_show_all(dialog);
+	gtk_dialog_run(GTK_DIALOG(dialog));
+	gtk_widget_destroy(dialog);
 }
 
 void on_help_about(void)

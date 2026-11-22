@@ -55,6 +55,7 @@ void on_option_auto_save_seconds(void);
 void on_option_focus_save(void);
 void on_option_toggle_menubar(void);
 void on_file_open_recent(gpointer data);
+void on_help_shortcuts(void);
 void on_help_about(void);
 
 #endif /* _CALLBACK_H */

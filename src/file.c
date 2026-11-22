@@ -113,6 +113,8 @@ gint file_open_real(GtkWidget *view, FileInfo *fi)
 
 	GtkTextBuffer *buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
 
+	if (fi != pub->fi) /* another file replaces the current one: remember where it was */
+		position_remember();
 	if (!g_file_get_contents(fi->filename, &contents, &length, &err)) {
 		if (g_file_test(fi->filename, G_FILE_TEST_EXISTS)) {
 			run_dialog_message(gtk_widget_get_toplevel(view),
@@ -173,10 +175,8 @@ gint file_open_real(GtkWidget *view, FileInfo *fi)
 	gtk_text_buffer_set_text(buffer, "", 0);
 	gtk_text_buffer_get_start_iter(buffer, &iter);
 	gtk_text_buffer_insert(buffer, &iter, str, strlen(str));
-	gtk_text_buffer_get_start_iter(buffer, &iter);
-	gtk_text_buffer_place_cursor(buffer, &iter);
 	gtk_text_buffer_set_modified(buffer, FALSE);
-	gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(view), &iter, 0, FALSE, 0, 0);
+	position_restore(fi->filename); /* where it was left, else the start */
 	g_free(str);
 
 	force_unblock_cb_modified_changed(view);

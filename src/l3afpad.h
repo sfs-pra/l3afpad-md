@@ -62,6 +62,7 @@
 #include "mdtools.h"
 #include "mdpreview.h"
 #include "mdhtml.h"
+#include "position.h"
 #include "selector.h"
 #include "file.h"
 #include "encoding.h"
