@@ -806,6 +806,36 @@ static void collect_link_tags(GtkTextTag *t, gpointer data)
 		*(GSList **)data = g_slist_prepend(*(GSList **)data, t);
 }
 
+/* Split view: places that match in the editor and the preview. For each source line, the first
+ * text that starts a new place in the preview (so a table or code block is one anchor). */
+typedef struct {
+	gint line;               /* source line */
+	gint preview;            /* character offset in the preview */
+} Anchor;
+static GArray *anchors;
+
+static void build_anchors(const gchar *text)
+{
+	gint line = 0, last_line = -1, last_preview = -1;
+	gsize at = 0;
+
+	if (!anchors)
+		anchors = g_array_new(FALSE, FALSE, sizeof(Anchor));
+	g_array_set_size(anchors, 0);
+	for (guint i = 0; i < positions->len; i++) {
+		Position *p = &g_array_index(positions, Position, i);
+		for (; at < p->source; at++)
+			if (text[at] == '\n')
+				line++;
+		if (line > last_line && p->preview > last_preview) {
+			Anchor a = {line, p->preview};
+			g_array_append_val(anchors, a);
+			last_line = line;
+			last_preview = p->preview;
+		}
+	}
+}
+
 static void render(void)
 {
 	GtkTextIter start, end;
@@ -843,6 +873,7 @@ static void render(void)
 	g_array_free(r.lists, TRUE);
 	g_slist_free(r.tags);
 	g_free(r.dir);
+	build_anchors(text);
 	g_free(text);
 	gtk_adjustment_set_value(adj, position); /* keep the place after an edit */
 }
@@ -1004,6 +1035,26 @@ static guint resize_id;
 static gint64 shown_time;
 static void follow_editor(void);
 
+/* Split view: the window is not painted between a new rendering and the preview's scroll to the
+ * editor, which can only happen once GTK has laid the new text out; else it jumps for a frame. */
+static GdkWindow *frozen;
+
+static void freeze_preview(void)
+{
+	if (!frozen && gtk_widget_get_mapped(preview_view)) {
+		frozen = g_object_ref(gtk_widget_get_window(preview_view));
+		gdk_window_freeze_updates(frozen);
+	}
+}
+
+static void thaw_preview(void)
+{
+	if (frozen) {
+		gdk_window_thaw_updates(frozen);
+		g_clear_object(&frozen);
+	}
+}
+
 /* Redoes the tables for the new width, keeping the source at the top of the window there. */
 static gboolean cb_resize(gpointer data)
 {
@@ -1016,6 +1067,7 @@ static gboolean cb_resize(gpointer data)
 	if (!shown)
 		return G_SOURCE_REMOVE;
 	if (!replace) { /* split view: the preview follows the editor */
+		freeze_preview();
 		render();
 		follow_editor();
 		return G_SOURCE_REMOVE;
@@ -1035,12 +1087,16 @@ static gboolean cb_resize(gpointer data)
 	return G_SOURCE_REMOVE;
 }
 
-/* Tables are fitted to the width: redo them when it changes. */
+/* Tables and pictures are fitted to the width: redo them when it has stopped changing (while a
+ * divider is dragged, only at the end). */
 static void cb_size_allocate(GtkWidget *widget, GtkAllocation *allocation)
 {
 	(void)widget;
-	if (shown && rendered_width && allocation->width != rendered_width && !resize_id)
-		resize_id = g_timeout_add(100, cb_resize, NULL);
+	if (shown && rendered_width && allocation->width != rendered_width) {
+		if (resize_id)
+			g_source_remove(resize_id);
+		resize_id = g_timeout_add(150, cb_resize, NULL);
+	}
 }
 
 /* Builds the hidden preview next to the editor's scrolled window. */
@@ -1075,9 +1131,11 @@ static gboolean cb_update(gpointer data)
 	(void)data;
 	update_id = 0;
 	if (shown) {
+		if (!replace)
+			freeze_preview(); /* split view: shown again once it follows the editor */
 		render();
 		if (!replace)
-			follow_editor(); /* split view */
+			follow_editor();
 	}
 	return G_SOURCE_REMOVE;
 }
@@ -1145,11 +1203,11 @@ static void scroll_to_editor_cursor(void)
 	target_cursor(visible.height > 0 ? CLAMP((gdouble)(location.y - visible.y) / visible.height, 0, 1) : 0);
 }
 
-/* After the editor's cursor was moved while the preview is shown (Go to Heading): the same place
- * at the top of the preview. */
+/* After the editor's cursor was moved while the preview replaces the editor (Go to Heading): the
+ * same place at the top of the preview. In the split view the preview follows the editor. */
 void mdpreview_show_cursor(void)
 {
-	if (shown)
+	if (shown && replace)
 		target_cursor(0);
 }
 
@@ -1167,39 +1225,85 @@ static gint paned_size(void)
 	return below ? gtk_widget_get_allocated_height(w) : gtk_widget_get_allocated_width(w);
 }
 
-/* Split view: the editor's top line at the top of the preview, its ends at the preview's ends. */
+/* Top of a source line in the editor, of a preview character in the preview (buffer pixels). */
+static gint editor_line_y(gint line)
+{
+	GtkTextIter iter;
+	gint y, height;
+
+	gtk_text_buffer_get_iter_at_line(pub->mw->buffer, &iter, line);
+	gtk_text_view_get_line_yrange(GTK_TEXT_VIEW(pub->mw->view), &iter, &y, &height);
+	return y;
+}
+
+static gint preview_offset_y(gint offset)
+{
+	GtkTextIter iter;
+	GdkRectangle location;
+
+	/* the wrapped line the character is on, not the paragraph's top */
+	gtk_text_buffer_get_iter_at_offset(pbuf, &iter, offset);
+	gtk_text_view_get_iter_location(GTK_TEXT_VIEW(preview_view), &iter, &location);
+	return location.y;
+}
+
+/* Split view: the preview scrolled to match the editor. Between two anchors (see build_anchors)
+ * the position is interpolated, so the preview moves as smoothly as the editor; the tops and the
+ * bottoms of both match. */
 static gboolean cb_follow(gpointer data)
 {
 	GtkTextView *editor = GTK_TEXT_VIEW(pub->mw->view);
 	GtkAdjustment *ea = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(editor));
+	GtkAdjustment *pa = gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(preview_sw));
+	gdouble value = gtk_adjustment_get_value(ea);
+	gdouble e_max = gtk_adjustment_get_upper(ea) - gtk_adjustment_get_page_size(ea);
+	gdouble p_max = gtk_adjustment_get_upper(pa) - gtk_adjustment_get_page_size(pa);
+	gdouble e0 = 0, p0 = 0, e1 = e_max, p1 = p_max, target;
 	GtkTextIter top;
-	GdkRectangle visible;
+	guint lo = 0, hi = anchors ? anchors->len : 0;
+	gint line;
 
 	(void)data;
 	follow_id = 0;
-	if (!shown || replace)
-		return G_SOURCE_REMOVE;
-	if (gtk_adjustment_get_value(ea) <= 0) {
-		gtk_adjustment_set_value(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(preview_sw)), 0);
-		return G_SOURCE_REMOVE;
+	if (shown && !replace) {
+		gtk_text_view_get_line_at_y(editor, &top, (gint)value, NULL);
+		line = gtk_text_iter_get_line(&top);
+		while (lo < hi) { /* lo: the first anchor below the top line */
+			guint mid = (lo + hi) / 2;
+			if (g_array_index(anchors, Anchor, mid).line <= line)
+				lo = mid + 1;
+			else
+				hi = mid;
+		}
+		if (lo > 0) {
+			e0 = editor_line_y(g_array_index(anchors, Anchor, lo - 1).line);
+			p0 = preview_offset_y(g_array_index(anchors, Anchor, lo - 1).preview);
+		}
+		if (anchors && lo < anchors->len) {
+			e1 = editor_line_y(g_array_index(anchors, Anchor, lo).line);
+			p1 = preview_offset_y(g_array_index(anchors, Anchor, lo).preview);
+		}
+		if (e1 > e_max) { /* the last page: towards both ends */
+			e1 = e_max;
+			p1 = p_max;
+		}
+		if (value <= 0)
+			target = 0;
+		else if (value >= e_max - 1)
+			target = p_max;
+		else
+			target = e1 > e0 ? p0 + (value - e0) * (p1 - p0) / (e1 - e0) : p0;
+		gtk_adjustment_set_value(pa, CLAMP(target, 0, MAX(p_max, 0)));
 	}
-	if (gtk_adjustment_get_value(ea) >= gtk_adjustment_get_upper(ea) - gtk_adjustment_get_page_size(ea) - 1) {
-		gtk_text_buffer_get_end_iter(pub->mw->buffer, &top);
-		target_iter(&top, 1); /* the end of the document at the bottom */
-		return G_SOURCE_REMOVE;
-	}
-	gtk_text_view_get_visible_rect(editor, &visible);
-	gtk_text_view_get_line_at_y(editor, &top, visible.y, NULL);
-	while (gtk_text_iter_ends_line(&top) && gtk_text_iter_forward_line(&top))
-		; /* from a blank line to the text after it */
-	target_iter(&top, 0);
+	thaw_preview();
 	return G_SOURCE_REMOVE;
 }
 
+/* After GTK has laid out what changed (its layout runs at a higher priority). */
 static void follow_editor(void)
 {
 	if (!follow_id)
-		follow_id = g_idle_add(cb_follow, NULL);
+		follow_id = g_idle_add_full(G_PRIORITY_LOW, cb_follow, NULL, NULL);
 }
 
 static void cb_editor_scrolled(GtkAdjustment *adjustment)
