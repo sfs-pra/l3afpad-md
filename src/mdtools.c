@@ -1470,5 +1470,6 @@ void mdtools_set_filename(const gchar *filename)
 	active = markdown;
 	menu_set_markdown_sensitive(active);
 	mdpreview_set_active(active);
+	mdlive_set_active(active);
 	outline_update();
 }

@@ -458,6 +458,7 @@ void on_help_shortcuts(void)
 		{ "<shift><control>M", N_("Preview instead of the editor") },
 		{ "<shift><control>D", N_("Editor and preview side by side") },
 		{ "<shift><control>O", N_("Outline of the headings") },
+		{ "<shift><control>L", N_("Formatted editing: markup shown on the cursor's line only") },
 		{ "<shift><control>J", N_("Go to a heading") },
 		{ "<shift><control>B", N_("Open in the browser") }, { "<shift><control>E", N_("Export to HTML") },
 		{ NULL, N_("Markdown: editing") },
@@ -469,6 +470,7 @@ void on_help_shortcuts(void)
 		{ N_("Ctrl+Enter"), N_("On a task: tick it; in a table: a new row") },
 		{ N_("Tab, Shift+Tab"), N_("In a table: the next or previous cell") },
 		{ "<shift><control>T", N_("Align the table") },
+		{ N_("Shift+Alt+Left, Right"), N_("In a table: move the column") },
 		{ N_("Ctrl+V"), N_("An image on the clipboard: saved next to the document and inserted") },
 		{ N_("Click"), N_("In the preview: the editor's cursor goes there") },
 	};

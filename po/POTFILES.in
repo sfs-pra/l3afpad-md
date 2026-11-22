@@ -12,4 +12,5 @@ src/mdtools.c
 src/mdpreview.c
 src/mdhtml.c
 src/filewatch.c
+src/mdlive.c
 data/l3afpad.desktop.in

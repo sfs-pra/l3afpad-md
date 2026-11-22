@@ -24,6 +24,7 @@ l3afpad_SOURCES = \
 	mdhtml.h mdhtml.c \
 	position.h position.c \
 	filewatch.h filewatch.c \
+	mdlive.h mdlive.c \
 	md4c/md4c.h md4c/md4c.c \
 	md4c/md4c-html.h md4c/md4c-html.c \
 	md4c/entity.h md4c/entity.c \

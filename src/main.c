@@ -45,7 +45,8 @@ typedef struct {
 	gint mccolors;                   /* 0 off, 1 mc default skin, 2 darkfar */
 	gboolean mdsplit, mdsplitbelow;  /* Format -> Split View, Split Layout */
 	gint mdsplitpos;                 /* the editor's share of the split, in thousandths */
-	gboolean mdoutline;              /* Format -> Outline */
+	gboolean mdoutline;              /* View -> Outline */
+	gboolean mdlive;                 /* View -> Formatted Editing */
 } Conf;
 
 static void load_config_file(Conf *conf)
@@ -102,6 +103,8 @@ static void load_config_file(Conf *conf)
 				conf->mdsplitpos = atoi(buf);
 			if (fgets(buf, sizeof(buf), fp))
 				conf->mdoutline = atoi(buf);
+			if (fgets(buf, sizeof(buf), fp))
+				conf->mdlive = atoi(buf);
 		}
 		g_strfreev(num);
 	}
@@ -117,7 +120,7 @@ void save_config_file(void)
 	gchar *fontname;
 	gboolean wordwrap, linenumbers, autoindent, autosave, autosavesamedir, focussave, syntaxhighlight;
 	gint mccolors;
-	gboolean mdsplit, mdsplitbelow, mdoutline;
+	gboolean mdsplit, mdsplitbelow, mdoutline, mdlive;
 
 	gtk_window_get_size(GTK_WINDOW(pub->mw->window), &width, &height);
 	{
@@ -148,6 +151,8 @@ void save_config_file(void)
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdSplit")));
 	mdoutline = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdOutline")));
+	mdlive = gtk_toggle_action_get_active(
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdLive")));
 	mdsplitbelow = gtk_radio_action_get_current_value(
 		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdSplitLayout/MdSplitRight")));
 	tabwidth = get_current_tab_width();
@@ -193,6 +198,7 @@ void save_config_file(void)
 	fprintf(fp, "%d\n", mdsplitbelow);
 	fprintf(fp, "%d\n", mdpreview_get_split_position());
 	fprintf(fp, "%d\n", mdoutline);
+	fprintf(fp, "%d\n", mdlive);
 	fclose(fp);
 
 	g_free(fontname);
@@ -329,6 +335,7 @@ gint main(gint argc, gchar **argv)
 	conf->mdsplitbelow = FALSE;
 	conf->mdsplitpos = 500;
 	conf->mdoutline = FALSE;
+	conf->mdlive = FALSE;
 
 	load_config_file(conf);
 
@@ -360,6 +367,9 @@ gint main(gint argc, gchar **argv)
 	gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(
 		gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdOutline")),
 		conf->mdoutline);
+	gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdLive")),
+		conf->mdlive);
 	indent_set_default_tab_width(conf->tabwidth);
 	indent_refresh_tab_width(pub->mw->view);
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(
