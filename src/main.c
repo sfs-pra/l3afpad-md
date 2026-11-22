@@ -128,28 +128,28 @@ void save_config_file(void)
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	wordwrap = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
-			"/M/Options/WordWrap")));
+			"/M/View/WordWrap")));
 	linenumbers = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
-			"/M/Options/LineNumbers")));
+			"/M/View/LineNumbers")));
 	autoindent = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
 			"/M/Options/AutoIndent")));
 	syntaxhighlight = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
-			"/M/Options/SyntaxHighlight")));
+			"/M/View/SyntaxHighlight")));
 	mccolors = gtk_radio_action_get_current_value(
 		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
-			"/M/Options/McColors/McOff")));
+			"/M/View/McColors/McOff")));
 	focussave = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
 			"/M/Options/SaveOnFocus")));
 	mdsplit = gtk_toggle_action_get_active(
-		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplit")));
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdSplit")));
 	mdoutline = gtk_toggle_action_get_active(
-		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdOutline")));
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdOutline")));
 	mdsplitbelow = gtk_radio_action_get_current_value(
-		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplitLayout/MdSplitRight")));
+		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdSplitLayout/MdSplitRight")));
 	tabwidth = get_current_tab_width();
 	autosave = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
@@ -338,27 +338,27 @@ gint main(gint argc, gchar **argv)
 
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(
-		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Options/WordWrap")),
+		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/View/WordWrap")),
 		conf->wordwrap);
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(
-		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Options/LineNumbers")),
+		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/View/LineNumbers")),
 		conf->linenumbers);
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(
-		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Options/SyntaxHighlight")),
+		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/View/SyntaxHighlight")),
 		conf->syntaxhighlight);
 	syntax_set_enabled(conf->syntaxhighlight);
 	gtk_radio_action_set_current_value(GTK_RADIO_ACTION(
-		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/McColors/McOff")),
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/McColors/McOff")),
 		conf->mccolors);
 	mdpreview_set_split_position(conf->mdsplitpos);
 	gtk_radio_action_set_current_value(GTK_RADIO_ACTION(
-		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplitLayout/MdSplitRight")),
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdSplitLayout/MdSplitRight")),
 		conf->mdsplitbelow != 0);
 	gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(
-		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplit")),
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdSplit")),
 		conf->mdsplit);
 	gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(
-		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdOutline")),
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdOutline")),
 		conf->mdoutline);
 	indent_set_default_tab_width(conf->tabwidth);
 	indent_refresh_tab_width(pub->mw->view);

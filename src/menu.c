@@ -21,6 +21,7 @@ static GtkActionEntry menu_items[] =
 	{ "File", NULL, N_("_File"), NULL, NULL, NULL },
 	{ "Edit", NULL, N_("_Edit"), NULL, NULL, NULL },
 	{ "Search", NULL, N_("_Search"), NULL, NULL, NULL },
+	{ "View", NULL, N_("_View"), NULL, NULL, NULL },
 	{ "Options", NULL, N_("_Options"), NULL, NULL, NULL },
 	{ "Help", NULL, N_("_Help"), NULL, NULL, NULL },
 	{ "New", "document-new", N_("_New"), "<control>N", NULL, G_CALLBACK(on_file_new) },
@@ -80,7 +81,7 @@ static GtkRadioActionEntry mc_entries[] =
 /* Markdown tools: their own group, made insensitive for other files (menus and shortcuts). */
 static GtkActionEntry markdown_items[] =
 {
-	{ "Format", NULL, N_("Fo_rmat"), NULL, NULL, NULL },
+	{ "Format", NULL, N_("_Markdown"), NULL, NULL, NULL }, /* only for Markdown files */
 	{ "MdBold", "format-text-bold", N_("_Bold"), "<control>B", NULL, G_CALLBACK(on_md_bold) },
 	{ "MdItalic", "format-text-italic", N_("_Italic"), "<control>I", NULL, G_CALLBACK(on_md_italic) },
 	{ "MdStrike", "format-text-strikethrough", N_("_Strikethrough"), NULL, NULL, G_CALLBACK(on_md_strike) },
@@ -88,14 +89,14 @@ static GtkActionEntry markdown_items[] =
 	{ "MdLink", "insert-link", N_("_Link"), "<control>K", NULL, G_CALLBACK(on_md_link) },
 	{ "MdImage", "insert-image", N_("Insert I_mage..."), "<shift><control>I", NULL, G_CALLBACK(on_md_image) },
 	{ "MdHeading", NULL, N_("_Heading"), NULL, NULL, NULL },
-	{ "MdSplitLayout", NULL, N_("Split La_yout"), NULL, NULL, NULL },
+	{ "MdSplitLayout", NULL, N_("Spli_t Layout"), NULL, NULL, NULL },
 	{ "MdHeading1", NULL, N_("Heading _1"), "<control>1", NULL, G_CALLBACK(on_md_heading) },
 	{ "MdHeading2", NULL, N_("Heading _2"), "<control>2", NULL, G_CALLBACK(on_md_heading) },
 	{ "MdHeading3", NULL, N_("Heading _3"), "<control>3", NULL, G_CALLBACK(on_md_heading) },
 	{ "MdHeading4", NULL, N_("Heading _4"), "<control>4", NULL, G_CALLBACK(on_md_heading) },
 	{ "MdHeading5", NULL, N_("Heading _5"), "<control>5", NULL, G_CALLBACK(on_md_heading) },
 	{ "MdHeading6", NULL, N_("Heading _6"), "<control>6", NULL, G_CALLBACK(on_md_heading) },
-	{ "MdBullet", "view-list-bullet", N_("Bulleted _List"), NULL, NULL, G_CALLBACK(on_md_bullet) },
+	{ "MdBullet", "view-list-bullet", N_("B_ulleted List"), NULL, NULL, G_CALLBACK(on_md_bullet) },
 	{ "MdNumbered", "view-list-ordered", N_("_Numbered List"), NULL, NULL, G_CALLBACK(on_md_numbered) },
 	{ "MdTask", "object-select", N_("_Task List"), NULL, NULL, G_CALLBACK(on_md_task) },
 	{ "MdQuote", "format-indent-more", N_("_Quote"), NULL, NULL, G_CALLBACK(on_md_quote) },
@@ -170,6 +171,7 @@ void menu_set_markdown_sensitive(gboolean sensitive)
 {
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	gtk_action_group_set_sensitive(markdown_actions, sensitive);
+	gtk_action_set_visible(gtk_action_group_get_action(markdown_actions, "Format"), sensitive);
 	gtk_widget_set_visible(gtk_ui_manager_get_widget(pub->mw->menubar, "/MdToolbar"), sensitive);
 	G_GNUC_END_IGNORE_DEPRECATIONS
 }
@@ -183,6 +185,9 @@ static const gchar *ui_info =
 "      <menu action='RecentFiles'/>"
 "      <menuitem action='Save'/>"
 "      <menuitem action='SaveAs'/>"
+"      <separator/>"
+"      <menuitem action='MdExportHtml'/>"
+"      <menuitem action='MdBrowser'/>"
 "      <separator/>"
 #if ENABLE_STATISTICS
 "      <menuitem action='Statistics'/>"
@@ -214,17 +219,26 @@ static const gchar *ui_info =
 "      <menuitem action='JumpTo'/>"
 "      <menuitem action='MdGotoHeading'/>"
 "    </menu>"
-"    <menu action='Format'>"
+"    <menu action='View'>"
 "      <menuitem action='MdPreview'/>"
 "      <menuitem action='MdSplit'/>"
-"      <menuitem action='MdOutline'/>"
 "      <menu action='MdSplitLayout'>"
 "        <menuitem action='MdSplitRight'/>"
 "        <menuitem action='MdSplitBelow'/>"
 "      </menu>"
-"      <menuitem action='MdBrowser'/>"
-"      <menuitem action='MdExportHtml'/>"
+"      <menuitem action='MdOutline'/>"
 "      <separator/>"
+"      <menuitem action='WordWrap'/>"
+"      <menuitem action='LineNumbers'/>"
+"      <menuitem action='SyntaxHighlight'/>"
+"      <menu action='McColors'>"
+"        <menuitem action='McOff'/>"
+"        <menuitem action='McDefault'/>"
+"        <menuitem action='McDarkFar'/>"
+"      </menu>"
+"      <menuitem action='Font'/>"
+"    </menu>"
+"    <menu action='Format'>"
 "      <menuitem action='MdBold'/>"
 "      <menuitem action='MdItalic'/>"
 "      <menuitem action='MdStrike'/>"
@@ -256,16 +270,6 @@ static const gchar *ui_info =
 "      <menuitem action='MdAlignTable'/>"
 "    </menu>"
 "    <menu action='Options'>"
-"      <menuitem action='Font'/>"
-"      <menuitem action='WordWrap'/>"
-"      <menuitem action='LineNumbers'/>"
-"      <menuitem action='SyntaxHighlight'/>"
-"      <menu action='McColors'>"
-"        <menuitem action='McOff'/>"
-"        <menuitem action='McDefault'/>"
-"        <menuitem action='McDarkFar'/>"
-"      </menu>"
-"      <separator/>"
 "      <menuitem action='AutoIndent'/>"
 "      <separator/>"
 "      <menuitem action='AutoSave'/>"
@@ -353,6 +357,7 @@ GtkUIManager *create_menu_bar(GtkWidget *window)
 	gtk_action_group_add_radio_actions(markdown_actions, markdown_layouts, G_N_ELEMENTS(markdown_layouts), FALSE,
 		G_CALLBACK(on_md_split), NULL);
 	gtk_action_group_set_sensitive(markdown_actions, FALSE);
+	gtk_action_set_visible(gtk_action_group_get_action(markdown_actions, "Format"), FALSE);
 	gtk_ui_manager_insert_action_group(ifactory, markdown_actions, 1);
 	for (guint i = 0; i < G_N_ELEMENTS(markdown_short_labels); i++) {
 		GtkAction *a = gtk_action_group_get_action(markdown_actions, markdown_short_labels[i][0]);

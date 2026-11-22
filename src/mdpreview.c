@@ -1487,7 +1487,7 @@ void mdpreview_show(gboolean on)
 	GtkToggleAction *action;
 
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
-	action = GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdPreview"));
+	action = GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdPreview"));
 	if (gtk_toggle_action_get_active(action) != on) {
 		gtk_toggle_action_set_active(action, on); /* comes back here through on_md_preview */
 		return;
@@ -1503,7 +1503,7 @@ void on_md_preview(void)
 {
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	mdpreview_show(gtk_toggle_action_get_active(
-		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdPreview"))));
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdPreview"))));
 	G_GNUC_END_IGNORE_DEPRECATIONS
 }
 
@@ -1512,9 +1512,9 @@ void on_md_split(void)
 {
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	gboolean on = gtk_toggle_action_get_active(
-		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplit")));
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdSplit")));
 	gboolean under = gtk_radio_action_get_current_value(
-		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplitLayout/MdSplitRight")));
+		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdSplitLayout/MdSplitRight")));
 	G_GNUC_END_IGNORE_DEPRECATIONS
 
 	if (on == split && under == below)

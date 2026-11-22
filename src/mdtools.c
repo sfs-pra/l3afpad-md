@@ -1135,7 +1135,7 @@ void on_md_outline(void)
 {
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	outline_on = gtk_toggle_action_get_active(
-		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdOutline")));
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdOutline")));
 	G_GNUC_END_IGNORE_DEPRECATIONS
 	outline_update();
 }

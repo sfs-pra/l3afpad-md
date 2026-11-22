@@ -76,7 +76,7 @@ l3afpad/
 │   ├── hlight.h / hlight.c   # Highlighting of search matches
 │   ├── syntax.h / syntax.c   # Syntax highlighting: GtkTextTags, per-line states, language by file name
 │   ├── highlight/            # Standalone C99 highlighter from TermMark (MIT), keep it unchanged
-│   ├── mdtools.h / mdtools.c # Markdown tools: Format menu, smart lists, tables, go to heading
+│   ├── mdtools.h / mdtools.c # Markdown tools: Markdown menu, smart lists, tables, outline, images
 │   ├── mdpreview.h / mdpreview.c # Markdown preview: md4c callbacks -> GtkTextTags in a read-only view
 │   ├── mdhtml.h / mdhtml.c   # Markdown -> HTML page (md4c-html + github-markdown-css): export, browser
 │   ├── github-markdown-css/  # github-markdown.css v5.9.0 (MIT), unchanged; made a C string at build time

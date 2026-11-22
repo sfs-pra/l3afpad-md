@@ -260,7 +260,7 @@ void on_option_word_wrap(void)
 {
 	gboolean state;
 	state = gtk_toggle_action_get_active(
-		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/WordWrap")));
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/WordWrap")));
 	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(pub->mw->view), state ? GTK_WRAP_WORD_CHAR : GTK_WRAP_NONE);
 }
 
@@ -268,7 +268,7 @@ void on_option_line_numbers(void)
 {
 	gboolean state;
 	state = gtk_toggle_action_get_active(
-		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/LineNumbers")));
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/LineNumbers")));
 	show_line_numbers(pub->mw->view, state);
 }
 
@@ -276,7 +276,7 @@ void on_option_syntax_highlight(void)
 {
 	gboolean state;
 	state = gtk_toggle_action_get_active(
-		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/SyntaxHighlight")));
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/SyntaxHighlight")));
 	syntax_set_enabled(state);
 }
 
@@ -435,7 +435,8 @@ G_GNUC_END_IGNORE_DEPRECATIONS
 
 void on_help_about(void)
 {
-	const gchar *copyright = "Copyright \xc2\xa9 2004-2014 Tarot Osuji et al.\nCopyright \xc2\xa9 2025 Nube";
+	const gchar *copyright = "Copyright \xc2\xa9 2004-2014 Tarot Osuji et al.\nCopyright \xc2\xa9 2025 Nube\n"
+		"Copyright \xc2\xa9 2026 sfslinux";
 	const gchar *authors[] = {
 		"Tarot Osuji <tarot@sdf.org>",
 		"Wen-Yen Chuang <caleb@calno.com>",
@@ -443,6 +444,7 @@ void on_help_about(void)
 		"Steven Honeyman <stevenhoneyman@gmail.com>",
 		"Nube <nubesu@tuta.io>",
 		"Michael Campbell <mikeai@bnm.one>",
+		"sfslinux <sfslinux@gmail.com>",
 		NULL
 	};
 	const gchar *artists[] = {
@@ -455,7 +457,11 @@ void on_help_about(void)
 		"program-name", "Lɜafpad",
 		"version", PACKAGE_VERSION,
 		"copyright", copyright,
-		"comments", _("GTK+ based simple text editor"),
+		"comments", _("Simple text editor with syntax highlighting and Markdown tools.\n\n"
+			"Markdown: md4c by Martin Mit\xc3\xa1\xc5\xa1 (MIT); HTML style: github-markdown-css by "
+			"Sindre Sorhus (MIT); highlighting from TermMark."),
+		"website", "https://github.com/macpczone/l3afpad",
+		"license-type", GTK_LICENSE_GPL_2_0,
 		"authors", authors,
 		"artists", artists,
 		"logo-icon-name", PACKAGE,
