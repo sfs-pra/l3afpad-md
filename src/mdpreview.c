@@ -32,7 +32,14 @@
 
 static GtkWidget *preview_sw, *preview_view;
 static GtkTextBuffer *pbuf;
-static gboolean shown;
+static gboolean shown;       /* the preview is on the screen */
+static gboolean active;      /* the file is Markdown */
+static gboolean replace;     /* Format -> Preview: the preview instead of the editor */
+static gboolean split;       /* Format -> Split View: the editor and the preview side by side */
+static gboolean below;       /* Split Layout -> Preview Below, else on the right */
+static gint split_permille = 500; /* the editor's share of the split, remembered */
+static gboolean place_divider;    /* split_permille is to be applied at the next allocation */
+static guint follow_id;
 static guint update_id;
 
 /* ---- rendering state -------------------------------------------------------------------- */
@@ -903,6 +910,7 @@ static void scroll_to_target(void)
 
 static guint resize_id;
 static gint64 shown_time;
+static void follow_editor(void);
 
 /* Redoes the tables for the new width, keeping the source at the top of the window there. */
 static gboolean cb_resize(gpointer data)
@@ -915,6 +923,11 @@ static gboolean cb_resize(gpointer data)
 	resize_id = 0;
 	if (!shown)
 		return G_SOURCE_REMOVE;
+	if (!replace) { /* split view: the preview follows the editor */
+		render();
+		follow_editor();
+		return G_SOURCE_REMOVE;
+	}
 	if (g_get_monotonic_time() - shown_time > G_USEC_PER_SEC) { /* else: still the editor's cursor */
 		gtk_text_view_get_visible_rect(GTK_TEXT_VIEW(preview_view), &visible);
 		gtk_text_view_get_iter_at_location(GTK_TEXT_VIEW(preview_view), &top, visible.x, visible.y);
@@ -969,8 +982,11 @@ static gboolean cb_update(gpointer data)
 {
 	(void)data;
 	update_id = 0;
-	if (shown)
+	if (shown) {
 		render();
+		if (!replace)
+			follow_editor(); /* split view */
+	}
 	return G_SOURCE_REMOVE;
 }
 
@@ -999,21 +1015,28 @@ static gsize byte_offset(const GtkTextIter *iter)
 	return bytes;
 }
 
-/* The editor's cursor as the target. */
-static void target_cursor(gdouble yalign)
+/* A place in the editor as the target. */
+static void target_iter(const GtkTextIter *at, gdouble yalign)
 {
-	GtkTextIter cursor, line_start, line_end;
+	GtkTextIter line_start = *at, line_end = *at;
 
-	gtk_text_buffer_get_iter_at_mark(pub->mw->buffer, &cursor, gtk_text_buffer_get_insert(pub->mw->buffer));
-	line_start = line_end = cursor;
 	gtk_text_iter_set_line_offset(&line_start, 0);
 	if (!gtk_text_iter_ends_line(&line_end))
 		gtk_text_iter_forward_to_line_end(&line_end);
-	target_byte = byte_offset(&cursor);
+	target_byte = byte_offset(at);
 	target_line_start = byte_offset(&line_start);
 	target_line_end = byte_offset(&line_end);
 	target_yalign = yalign;
 	scroll_to_target();
+}
+
+/* The editor's cursor as the target. */
+static void target_cursor(gdouble yalign)
+{
+	GtkTextIter cursor;
+
+	gtk_text_buffer_get_iter_at_mark(pub->mw->buffer, &cursor, gtk_text_buffer_get_insert(pub->mw->buffer));
+	target_iter(&cursor, yalign);
 }
 
 /* Scrolls the preview to what is at the editor's cursor, at the same height in the window. */
@@ -1038,18 +1061,130 @@ void mdpreview_show_cursor(void)
 		target_cursor(0);
 }
 
-/* Shows the preview instead of the editor, or back. Keeps the Format -> Preview toggle in step. */
-void mdpreview_show(gboolean on)
+/* ---- what is shown ------------------------------------------------------------------------ */
+
+
+static GtkPaned *paned(void)
+{
+	return GTK_PANED(gtk_widget_get_parent(preview_sw));
+}
+
+static gint paned_size(void)
+{
+	GtkWidget *w = GTK_WIDGET(paned());
+	return below ? gtk_widget_get_allocated_height(w) : gtk_widget_get_allocated_width(w);
+}
+
+/* Split view: the editor's top line at the top of the preview, its ends at the preview's ends. */
+static gboolean cb_follow(gpointer data)
+{
+	GtkTextView *editor = GTK_TEXT_VIEW(pub->mw->view);
+	GtkAdjustment *ea = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(editor));
+	GtkTextIter top;
+	GdkRectangle visible;
+
+	(void)data;
+	follow_id = 0;
+	if (!shown || replace)
+		return G_SOURCE_REMOVE;
+	if (gtk_adjustment_get_value(ea) <= 0) {
+		gtk_adjustment_set_value(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(preview_sw)), 0);
+		return G_SOURCE_REMOVE;
+	}
+	if (gtk_adjustment_get_value(ea) >= gtk_adjustment_get_upper(ea) - gtk_adjustment_get_page_size(ea) - 1) {
+		gtk_text_buffer_get_end_iter(pub->mw->buffer, &top);
+		target_iter(&top, 1); /* the end of the document at the bottom */
+		return G_SOURCE_REMOVE;
+	}
+	gtk_text_view_get_visible_rect(editor, &visible);
+	gtk_text_view_get_line_at_y(editor, &top, visible.y, NULL);
+	while (gtk_text_iter_ends_line(&top) && gtk_text_iter_forward_line(&top))
+		; /* from a blank line to the text after it */
+	target_iter(&top, 0);
+	return G_SOURCE_REMOVE;
+}
+
+static void follow_editor(void)
+{
+	if (!follow_id)
+		follow_id = g_idle_add(cb_follow, NULL);
+}
+
+static void cb_editor_scrolled(GtkAdjustment *adjustment)
+{
+	(void)adjustment;
+	if (shown && !replace)
+		follow_editor();
+}
+
+static gboolean cb_place_divider(gpointer data)
+{
+	(void)data;
+	if (paned_size() > 1)
+		gtk_paned_set_position(paned(), paned_size() * split_permille / 1000);
+	return G_SOURCE_REMOVE;
+}
+
+static void cb_paned_allocated(GtkWidget *widget, GtkAllocation *allocation)
+{
+	(void)widget, (void)allocation;
+	if (place_divider && shown && !replace) {
+		place_divider = FALSE;
+		g_idle_add(cb_place_divider, NULL); /* not while allocating */
+	}
+}
+
+/* Where the divider is now, while the split is on the screen. */
+static void remember_divider(void)
+{
+	gint size = paned_size(), position = gtk_paned_get_position(paned());
+
+	/* only when moved: converting back and forth would creep by rounding */
+	if (shown && !replace && gtk_widget_get_visible(gtk_widget_get_parent(pub->mw->view)) && size > 1
+		&& ABS(position - size * split_permille / 1000) > 1)
+		split_permille = CLAMP(position * 1000 / size, 50, 950);
+}
+
+/* Shows the editor and the preview as the states ask; `cursor`: the preview was just asked for
+ * instead of the editor, so it opens at the editor's cursor. */
+static void update_view(gboolean cursor)
 {
 	static gboolean connected;
 	GtkWidget *editor_sw = gtk_widget_get_parent(pub->mw->view);
-	GtkToggleAction *action;
+	gboolean was_shown = shown, was_split = shown && !replace;
+	gboolean want_editor = !(active && replace), want_preview = active && (replace || split);
 
 	if (!connected) {
 		g_signal_connect(G_OBJECT(pub->mw->buffer), "changed", G_CALLBACK(cb_changed), NULL);
+		g_signal_connect(G_OBJECT(gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(pub->mw->view))),
+			"value-changed", G_CALLBACK(cb_editor_scrolled), NULL);
+		g_signal_connect(G_OBJECT(paned()), "size-allocate", G_CALLBACK(cb_paned_allocated), NULL);
 		create_tags();
 		connected = TRUE;
 	}
+	if (was_split)
+		remember_divider();
+	shown = want_preview;
+	if (shown && !was_shown)
+		render();
+	if (cursor && shown)
+		scroll_to_editor_cursor(); /* while the editor is still on the screen */
+	gtk_orientable_set_orientation(GTK_ORIENTABLE(paned()), below ? GTK_ORIENTATION_VERTICAL : GTK_ORIENTATION_HORIZONTAL);
+	gtk_widget_set_visible(editor_sw, want_editor);
+	gtk_widget_set_visible(preview_sw, want_preview);
+	if (want_editor && want_preview) {
+		place_divider = TRUE;
+		gtk_widget_queue_resize(GTK_WIDGET(paned()));
+		follow_editor();
+	}
+	gtk_widget_grab_focus(want_editor ? pub->mw->view : preview_view);
+}
+
+/* Format -> Preview on or off; keeps the menu toggle in step. */
+void mdpreview_show(gboolean on)
+{
+	GtkToggleAction *action;
+
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	action = GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdPreview"));
 	if (gtk_toggle_action_get_active(action) != on) {
@@ -1057,20 +1192,10 @@ void mdpreview_show(gboolean on)
 		return;
 	}
 	G_GNUC_END_IGNORE_DEPRECATIONS
-	if (on == shown)
+	if (on == replace)
 		return;
-	shown = on;
-	if (on) {
-		render();
-		scroll_to_editor_cursor();
-		gtk_widget_hide(editor_sw);
-		gtk_widget_show(preview_sw);
-		gtk_widget_grab_focus(preview_view);
-	} else {
-		gtk_widget_hide(preview_sw);
-		gtk_widget_show(editor_sw);
-		gtk_widget_grab_focus(pub->mw->view);
-	}
+	replace = on;
+	update_view(on);
 }
 
 void on_md_preview(void)
@@ -1079,4 +1204,46 @@ void on_md_preview(void)
 	mdpreview_show(gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdPreview"))));
 	G_GNUC_END_IGNORE_DEPRECATIONS
+}
+
+/* Format -> Split View and Split Layout. */
+void on_md_split(void)
+{
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	gboolean on = gtk_toggle_action_get_active(
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplit")));
+	gboolean under = gtk_radio_action_get_current_value(
+		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplitLayout/MdSplitRight")));
+	G_GNUC_END_IGNORE_DEPRECATIONS
+
+	if (on == split && under == below)
+		return;
+	if (shown && !replace)
+		remember_divider();
+	split = on;
+	below = under;
+	update_view(FALSE);
+}
+
+/* The file became Markdown or stopped being it: the preview only goes with Markdown. */
+void mdpreview_set_active(gboolean markdown)
+{
+	active = markdown;
+	if (!active && replace)
+		mdpreview_show(FALSE);
+	else
+		update_view(FALSE);
+}
+
+/* The editor's share of the split view in thousandths, for the config file. */
+gint mdpreview_get_split_position(void)
+{
+	remember_divider();
+	return split_permille;
+}
+
+void mdpreview_set_split_position(gint permille)
+{
+	if (permille >= 50 && permille <= 950)
+		split_permille = permille;
 }

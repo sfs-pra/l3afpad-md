@@ -62,6 +62,8 @@ Features
   * Recent files, kept in GTK's recent files list
   * Markdown (.md): Format menu and toolbar with Preview (Shift+Ctrl+M,
     rendered by md4c, opens at the cursor, tables fitted to the window),
+    Split View (Shift+Ctrl+D: editor and preview side by side or one above
+    the other, the preview following the editor, remembered),
     Open in Browser (Shift+Ctrl+B, $BROWSER or the default browser) and
     Export to HTML (Shift+Ctrl+E) in GitHub's style (also without a window:
     l3afpad --html FROM.md [TO.html]), bold/italic/strikethrough/code/link

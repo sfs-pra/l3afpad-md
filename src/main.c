@@ -43,6 +43,8 @@ typedef struct {
 	guint autosaveimmediatechanges;
 	gboolean syntaxhighlight;
 	gint mccolors;                   /* 0 off, 1 mc default skin, 2 darkfar */
+	gboolean mdsplit, mdsplitbelow;  /* Format -> Split View, Split Layout */
+	gint mdsplitpos;                 /* the editor's share of the split, in thousandths */
 } Conf;
 
 static void load_config_file(Conf *conf)
@@ -91,6 +93,12 @@ static void load_config_file(Conf *conf)
 				conf->syntaxhighlight = atoi(buf);
 			if (fgets(buf, sizeof(buf), fp))
 				conf->mccolors = atoi(buf);
+			if (fgets(buf, sizeof(buf), fp))
+				conf->mdsplit = atoi(buf);
+			if (fgets(buf, sizeof(buf), fp))
+				conf->mdsplitbelow = atoi(buf);
+			if (fgets(buf, sizeof(buf), fp))
+				conf->mdsplitpos = atoi(buf);
 		}
 		g_strfreev(num);
 	}
@@ -106,6 +114,7 @@ void save_config_file(void)
 	gchar *fontname;
 	gboolean wordwrap, linenumbers, autoindent, autosave, autosavesamedir, focussave, syntaxhighlight;
 	gint mccolors;
+	gboolean mdsplit, mdsplitbelow;
 
 	gtk_window_get_size(GTK_WINDOW(pub->mw->window), &width, &height);
 	{
@@ -132,6 +141,10 @@ void save_config_file(void)
 	focussave = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
 			"/M/Options/SaveOnFocus")));
+	mdsplit = gtk_toggle_action_get_active(
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplit")));
+	mdsplitbelow = gtk_radio_action_get_current_value(
+		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplitLayout/MdSplitRight")));
 	tabwidth = get_current_tab_width();
 	autosave = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
@@ -171,6 +184,9 @@ void save_config_file(void)
 	fprintf(fp, "%u\n", autosaveimmediatechanges);
 	fprintf(fp, "%d\n", syntaxhighlight);
 	fprintf(fp, "%d\n", mccolors);
+	fprintf(fp, "%d\n", mdsplit);
+	fprintf(fp, "%d\n", mdsplitbelow);
+	fprintf(fp, "%d\n", mdpreview_get_split_position());
 	fclose(fp);
 
 	g_free(fontname);
@@ -303,6 +319,9 @@ gint main(gint argc, gchar **argv)
 	conf->autosaveimmediatechanges = 150;
 	conf->syntaxhighlight = TRUE;
 	conf->mccolors = 0;
+	conf->mdsplit = FALSE;
+	conf->mdsplitbelow = FALSE;
+	conf->mdsplitpos = 500;
 
 	load_config_file(conf);
 
@@ -324,6 +343,13 @@ gint main(gint argc, gchar **argv)
 	gtk_radio_action_set_current_value(GTK_RADIO_ACTION(
 		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/McColors/McOff")),
 		conf->mccolors);
+	mdpreview_set_split_position(conf->mdsplitpos);
+	gtk_radio_action_set_current_value(GTK_RADIO_ACTION(
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplitLayout/MdSplitRight")),
+		conf->mdsplitbelow != 0);
+	gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplit")),
+		conf->mdsplit);
 	indent_set_default_tab_width(conf->tabwidth);
 	indent_refresh_tab_width(pub->mw->view);
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(

@@ -27,7 +27,7 @@ static void cb_scroll_event(GtkAdjustment *adj, GtkWidget *view)
 MainWin *create_main_window(void)
 {
 	GtkWidget *vbox;
-	GtkWidget *sw;
+	GtkWidget *sw, *paned;
 
 	MainWin *mw = g_malloc(sizeof(MainWin));
 
@@ -58,14 +58,18 @@ MainWin *create_main_window(void)
 		GTK_POLICY_AUTOMATIC, GTK_POLICY_ALWAYS);
 	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(sw),
 		GTK_SHADOW_IN);
-	gtk_box_pack_start(GTK_BOX(vbox), sw, TRUE, TRUE, 0);
+	/* the editor, and the Markdown preview beside or below it (hidden until Format -> Preview or
+	 * Split View) */
+	paned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
+	gtk_paned_pack1(GTK_PANED(paned), sw, TRUE, FALSE);
+	gtk_box_pack_start(GTK_BOX(vbox), paned, TRUE, TRUE, 0);
 
 	mw->view = create_text_view();
 	gtk_widget_set_margin_end(mw->view, 12);
 	gtk_container_add(GTK_CONTAINER(sw), mw->view);
 	mw->buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(mw->view));
 	gtk_widget_grab_focus(mw->view); /* not the Markdown toolbar */
-	gtk_box_pack_start(GTK_BOX(vbox), mdpreview_create(), TRUE, TRUE, 0); /* hidden until Format -> Preview */
+	gtk_paned_pack2(GTK_PANED(paned), mdpreview_create(), TRUE, FALSE);
 
 	return mw;
 }

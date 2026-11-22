@@ -856,6 +856,5 @@ void mdtools_set_filename(const gchar *filename)
 		return;
 	active = markdown;
 	menu_set_markdown_sensitive(active);
-	if (!active)
-		mdpreview_show(FALSE);
+	mdpreview_set_active(active);
 }

@@ -88,6 +88,7 @@ static GtkActionEntry markdown_items[] =
 	{ "MdLink", "insert-link", N_("_Link"), "<control>K", NULL, G_CALLBACK(on_md_link) },
 	{ "MdImage", "insert-image", N_("Insert I_mage..."), "<shift><control>I", NULL, G_CALLBACK(on_md_image) },
 	{ "MdHeading", NULL, N_("_Heading"), NULL, NULL, NULL },
+	{ "MdSplitLayout", NULL, N_("Split La_yout"), NULL, NULL, NULL },
 	{ "MdHeading1", NULL, N_("Heading _1"), "<control>1", NULL, G_CALLBACK(on_md_heading) },
 	{ "MdHeading2", NULL, N_("Heading _2"), "<control>2", NULL, G_CALLBACK(on_md_heading) },
 	{ "MdHeading3", NULL, N_("Heading _3"), "<control>3", NULL, G_CALLBACK(on_md_heading) },
@@ -116,6 +117,14 @@ static const gchar *markdown_short_labels[][2] = {
 static GtkToggleActionEntry markdown_toggles[] =
 {
 	{ "MdPreview", "document-print-preview", N_("_Preview"), "<shift><control>M", NULL, G_CALLBACK(on_md_preview), FALSE },
+	{ "MdSplit", "view-dual", N_("Split _View"), "<shift><control>D", NULL, G_CALLBACK(on_md_split), FALSE },
+};
+
+/* Format -> Split Layout: the value is "preview below" */
+static GtkRadioActionEntry markdown_layouts[] =
+{
+	{ "MdSplitRight", NULL, N_("Preview on the _Right"), NULL, NULL, FALSE },
+	{ "MdSplitBelow", NULL, N_("Preview _Below"), NULL, NULL, TRUE },
 };
 
 static GtkActionGroup *markdown_actions;
@@ -170,6 +179,11 @@ static const gchar *ui_info =
 "    </menu>"
 "    <menu action='Format'>"
 "      <menuitem action='MdPreview'/>"
+"      <menuitem action='MdSplit'/>"
+"      <menu action='MdSplitLayout'>"
+"        <menuitem action='MdSplitRight'/>"
+"        <menuitem action='MdSplitBelow'/>"
+"      </menu>"
 "      <menuitem action='MdBrowser'/>"
 "      <menuitem action='MdExportHtml'/>"
 "      <separator/>"
@@ -223,6 +237,7 @@ static const gchar *ui_info =
 "  </menubar>"
 "  <toolbar name='MdToolbar'>"
 "    <toolitem action='MdPreview'/>"
+"    <toolitem action='MdSplit'/>"
 "    <toolitem action='MdBrowser'/>"
 "    <separator/>"
 "    <toolitem action='MdBold'/>"
@@ -290,6 +305,8 @@ GtkUIManager *create_menu_bar(GtkWidget *window)
 	gtk_action_group_set_translate_func(markdown_actions, menu_translate, NULL, NULL);
 	gtk_action_group_add_actions(markdown_actions, markdown_items, G_N_ELEMENTS(markdown_items), NULL);
 	gtk_action_group_add_toggle_actions(markdown_actions, markdown_toggles, G_N_ELEMENTS(markdown_toggles), NULL);
+	gtk_action_group_add_radio_actions(markdown_actions, markdown_layouts, G_N_ELEMENTS(markdown_layouts), FALSE,
+		G_CALLBACK(on_md_split), NULL);
 	gtk_action_group_set_sensitive(markdown_actions, FALSE);
 	gtk_ui_manager_insert_action_group(ifactory, markdown_actions, 1);
 	for (guint i = 0; i < G_N_ELEMENTS(markdown_short_labels); i++) {
