@@ -73,8 +73,12 @@ Features
       strikethrough, code, link (Ctrl+B, Ctrl+I, Ctrl+`, Ctrl+K), image
       (Shift+Ctrl+I), headings (Ctrl+1..6), lists, tasks, quotes, note
       blocks (> [!NOTE], TIP, WARNING), code blocks, rules, tables
-      (Shift+Ctrl+T aligns); smart lists (Enter continues an item,
+      (Tab/Shift+Tab go from cell to cell and line the table up, Tab
+      after the last cell or Ctrl+Enter adds a row, Add Table Column,
+      Shift+Ctrl+T aligns); smart lists (Enter continues an item,
       Tab/Shift+Tab nest it, Ctrl+Enter ticks a task)
+    - preview: links to "#heading" go there; a click puts the editor's
+      cursor at the place clicked
     - a pasted screenshot is saved as images/<document>-N.png, image
       files dropped on the text are inserted
     - Search -> Go to Heading (Shift+Ctrl+J)

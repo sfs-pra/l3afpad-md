@@ -711,32 +711,68 @@ static void append_padded(GString *out, const gchar *cell, gint width, gchar ali
 	g_string_append_printf(out, "%*s%s%*s", left, "", cell, pad - left, "");
 }
 
-/* Pads the cells of the table at the cursor so the pipes line up. */
-void on_md_align_table(void)
+/* Which cell of a table row the character `offset` is in (0 = first), pipes in `code` and "\|"
+ * not counting. */
+static gint cell_at(const gchar *line, gint offset)
+{
+	const gchar *p = line + strspn(line, " ");
+	gint pipes = 0, i = g_utf8_pointer_to_offset(line, p);
+	gboolean code = FALSE, leading = *p == '|';
+
+	for (; *p && i < offset; p = g_utf8_next_char(p), i++) {
+		if (*p == '\\' && p[1] == '|')
+			p++, i++;
+		else if (*p == '`')
+			code = !code;
+		else if (*p == '|' && !code)
+			pipes++;
+	}
+	return MAX(0, pipes - (leading ? 1 : 0));
+}
+
+/* Rewrites the table around `line` with the pipes lined up: a row added after row `add_row`
+ * and a column after column `add_col` (-1: none), then the cursor in cell (`row`, `col`), its
+ * text selected; with `row` < 0 the cursor keeps its place. FALSE (nothing done) when `line` is
+ * not in a table: lines with pipes and a "|---|" row. Rows count from the table's first line. */
+static gboolean rewrite_table(gint line, gint add_row, gint add_col, gint row, gint col)
 {
 	GtkTextIter iter;
-	gint first, last, line, cols = 0, sep = -1, cursor_line, cursor_col;
-	GPtrArray *rows = g_ptr_array_new_with_free_func((GDestroyNotify)g_ptr_array_unref);
+	gint first, last, cols = 0, sep = -1, cursor_line, cursor_col, target = -1, target_len = 0;
+	GPtrArray *rows;
 	gint *widths;
 	gchar *aligns;
-	GString *out = g_string_new(NULL);
+	GString *out;
 
-	gtk_text_buffer_get_iter_at_mark(BUFFER, &iter, gtk_text_buffer_get_insert(BUFFER));
-	cursor_line = gtk_text_iter_get_line(&iter);
-	cursor_col = gtk_text_iter_get_line_offset(&iter);
-	if (!table_bounds(cursor_line, &first, &last)) {
-		g_ptr_array_unref(rows);
-		g_string_free(out, TRUE);
-		return;
-	}
-	for (line = first; line <= last; line++) {
-		gchar *t = line_text(line);
+	if (!table_bounds(line, &first, &last))
+		return FALSE;
+	rows = g_ptr_array_new_with_free_func((GDestroyNotify)g_ptr_array_unref);
+	for (gint l = first; l <= last; l++) {
+		gchar *t = line_text(l);
 		GPtrArray *cells = split_row(t);
 		g_free(t);
 		if (sep < 0 && is_separator_row(cells))
-			sep = line - first;
+			sep = l - first;
 		cols = MAX(cols, (gint)cells->len);
 		g_ptr_array_add(rows, cells);
+	}
+	if (sep < 0) {
+		g_ptr_array_unref(rows);
+		return FALSE;
+	}
+	if (add_row >= 0) {
+		GPtrArray *cells = g_ptr_array_new_with_free_func(g_free);
+		for (gint c = 0; c < cols; c++)
+			g_ptr_array_add(cells, g_strdup(""));
+		g_ptr_array_insert(rows, MAX(add_row, sep) + 1, cells);
+	}
+	if (add_col >= 0) {
+		for (guint r = 0; r < rows->len; r++) {
+			GPtrArray *cells = rows->pdata[r];
+			while ((gint)cells->len <= add_col)
+				g_ptr_array_add(cells, g_strdup((gint)r == sep ? "---" : ""));
+			g_ptr_array_insert(cells, add_col + 1, g_strdup((gint)r == sep ? "---" : ""));
+		}
+		cols++;
 	}
 	widths = g_new0(gint, cols);
 	aligns = g_new0(gchar, cols);
@@ -747,11 +783,11 @@ void on_md_align_table(void)
 			if ((gint)r == sep) {
 				gsize n = strlen(cell);
 				aligns[c] = cell[0] == ':' && cell[n - 1] == ':' ? 'c' : cell[n - 1] == ':' ? 'r' : 'l';
-			} else {
+			} else
 				widths[c] = MAX(widths[c], MAX(3, text_width(cell)));
-			}
 		}
 	}
+	out = g_string_new(NULL);
 	for (guint r = 0; r < rows->len; r++) {
 		GPtrArray *cells = rows->pdata[r];
 		g_string_append(out, "|");
@@ -764,7 +800,12 @@ void on_md_align_table(void)
 					g_string_append_c(out, '-');
 				g_string_append(out, a != 'l' ? ":|" : "-|");
 			} else {
+				gint pad = widths[c] - text_width(cell), left = aligns[c] == 'r' ? pad : aligns[c] == 'c' ? pad / 2 : 0;
 				g_string_append_c(out, ' ');
+				if ((gint)r == row && c == col) {
+					target = g_utf8_strlen(out->str, -1) + left;
+					target_len = g_utf8_strlen(cell, -1);
+				}
 				append_padded(out, cell, widths[c], aligns[c]);
 				g_string_append(out, " |");
 			}
@@ -772,14 +813,109 @@ void on_md_align_table(void)
 		if (r + 1 < rows->len)
 			g_string_append_c(out, '\n');
 	}
+	gtk_text_buffer_get_iter_at_mark(BUFFER, &iter, gtk_text_buffer_get_insert(BUFFER));
+	cursor_line = gtk_text_iter_get_line(&iter);
+	cursor_col = gtk_text_iter_get_line_offset(&iter);
 	replace_range(line_start(first), line_end(last), out->str);
-	gtk_text_buffer_get_iter_at_line(BUFFER, &iter, cursor_line);
-	gtk_text_iter_set_line_offset(&iter, MIN(cursor_col, line_end(cursor_line) - line_start(cursor_line)));
-	gtk_text_buffer_place_cursor(BUFFER, &iter);
+	if (target >= 0)
+		select_range(line_start(first) + target, line_start(first) + target + target_len);
+	else {
+		gtk_text_buffer_get_iter_at_line(BUFFER, &iter, cursor_line);
+		gtk_text_iter_set_line_offset(&iter, MIN(cursor_col, line_end(cursor_line) - line_start(cursor_line)));
+		gtk_text_buffer_place_cursor(BUFFER, &iter);
+	}
 	g_free(widths);
 	g_free(aligns);
 	g_ptr_array_unref(rows);
 	g_string_free(out, TRUE);
+	return TRUE;
+}
+
+/* The cursor's table row (from the table's first line) and cell; FALSE outside a table. */
+static gboolean table_cursor(gint *row, gint *col, gint *first, gint *last, gint *sep)
+{
+	GtkTextIter iter;
+	gint line;
+	gchar *t;
+
+	gtk_text_buffer_get_iter_at_mark(BUFFER, &iter, gtk_text_buffer_get_insert(BUFFER));
+	line = gtk_text_iter_get_line(&iter);
+	if (!table_bounds(line, first, last))
+		return FALSE;
+	*sep = -1;
+	for (gint l = *first; l <= *last && *sep < 0; l++) {
+		gchar *s = line_text(l);
+		GPtrArray *cells = split_row(s);
+		if (is_separator_row(cells))
+			*sep = l - *first;
+		g_ptr_array_unref(cells);
+		g_free(s);
+	}
+	t = line_text(line);
+	*row = line - *first;
+	*col = cell_at(t, gtk_text_iter_get_line_offset(&iter));
+	g_free(t);
+	return *sep >= 0;
+}
+
+/* Tab: the next cell (after the last row's last cell, a new row), Shift+Tab: the previous one;
+ * the table is lined up on the way. FALSE outside a table. */
+static gboolean table_tab(gboolean back)
+{
+	gint row, col, first, last, sep, cols, add = -1;
+	gchar *t;
+	GPtrArray *cells;
+
+	if (!table_cursor(&row, &col, &first, &last, &sep))
+		return FALSE;
+	t = line_text(first + sep);
+	cells = split_row(t);
+	cols = cells->len;
+	g_ptr_array_unref(cells);
+	g_free(t);
+	if (row == sep) /* on the "|---|" row: as if after the header's last cell */
+		row = 0, col = back ? 1 : cols - 1;
+	if (back) {
+		if (--col < 0) {
+			row -= row - 1 == sep ? 2 : 1;
+			col = cols - 1;
+		}
+		if (row < 0)
+			row = 0, col = 0;
+	} else if (++col >= cols) {
+		col = 0;
+		row += row + 1 == sep ? 2 : 1;
+		if (row > last - first)
+			add = last - first; /* past the end: a new row */
+	}
+	return rewrite_table(first, add, -1, row, col);
+}
+
+/* Pads the cells of the table at the cursor so the pipes line up. */
+void on_md_align_table(void)
+{
+	GtkTextIter iter;
+
+	gtk_text_buffer_get_iter_at_mark(BUFFER, &iter, gtk_text_buffer_get_insert(BUFFER));
+	rewrite_table(gtk_text_iter_get_line(&iter), -1, -1, -1, -1);
+}
+
+/* A row under the cursor's (under the header in the header), the cursor in the same column. */
+void on_md_table_add_row(void)
+{
+	gint row, col, first, last, sep;
+
+	if (table_cursor(&row, &col, &first, &last, &sep))
+		rewrite_table(first, row, -1, MAX(row, sep) + 1, col);
+}
+
+/* A column right of the cursor's, the cursor in it. */
+void on_md_table_add_column(void)
+{
+	gint row, col, first, last, sep;
+
+	if (table_cursor(&row, &col, &first, &last, &sep))
+		rewrite_table(first, -1, col, row == sep ? 0 : row, col + 1);
 }
 
 /* Asks for the size and inserts an aligned empty table on its own lines. */
@@ -873,7 +1009,23 @@ gboolean mdtools_key_press(GtkWidget *view, GdkEventKey *event)
 	gboolean handled = FALSE;
 	const guint mods = event->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK | GDK_MOD1_MASK);
 
-	if (!active || gtk_text_buffer_get_selection_bounds(BUFFER, &iter, &sel))
+	if (!active)
+		return FALSE;
+	/* tables: Tab/Shift+Tab go from cell to cell (a cell's text is selected then), Ctrl+Enter
+	 * adds a row */
+	if (event->keyval == GDK_KEY_Tab && !mods && table_tab(FALSE))
+		return TRUE;
+	if ((event->keyval == GDK_KEY_ISO_Left_Tab || (event->keyval == GDK_KEY_Tab && mods == GDK_SHIFT_MASK))
+		&& table_tab(TRUE))
+		return TRUE;
+	if ((event->keyval == GDK_KEY_Return || event->keyval == GDK_KEY_KP_Enter) && mods == GDK_CONTROL_MASK) {
+		gint row, col, first, last, sep;
+		if (table_cursor(&row, &col, &first, &last, &sep)) {
+			on_md_table_add_row();
+			return TRUE;
+		}
+	}
+	if (gtk_text_buffer_get_selection_bounds(BUFFER, &iter, &sel))
 		return FALSE;
 	if (event->keyval != GDK_KEY_Return && event->keyval != GDK_KEY_KP_Enter
 		&& event->keyval != GDK_KEY_Tab && event->keyval != GDK_KEY_ISO_Left_Tab)

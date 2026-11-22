@@ -38,6 +38,8 @@ void on_md_code_block(void);
 void on_md_rule(void);
 void on_md_table(void);
 void on_md_align_table(void);
+void on_md_table_add_row(void);
+void on_md_table_add_column(void);
 void on_md_goto_heading(void);
 gboolean mdtools_drop_files(gchar **uris, gint x, gint y);
 GtkWidget *mdtools_outline_create(void);

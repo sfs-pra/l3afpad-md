@@ -108,6 +108,8 @@ static GtkActionEntry markdown_items[] =
 	{ "MdRule", "list-remove", N_("Horizontal _Rule"), NULL, NULL, G_CALLBACK(on_md_rule) },
 	{ "MdTable", "x-office-spreadsheet", N_("Insert T_able..."), NULL, NULL, G_CALLBACK(on_md_table) },
 	{ "MdAlignTable", "format-justify-fill", N_("Ali_gn Table"), "<shift><control>T", NULL, G_CALLBACK(on_md_align_table) },
+	{ "MdTableRow", NULL, N_("Add Table Ro_w"), NULL, NULL, G_CALLBACK(on_md_table_add_row) }, /* also Ctrl+Enter in a table */
+	{ "MdTableColumn", NULL, N_("A_dd Table Column"), NULL, NULL, G_CALLBACK(on_md_table_add_column) },
 	{ "MdGotoHeading", "go-jump", N_("Go to _Heading..."), "<shift><control>J", NULL, G_CALLBACK(on_md_goto_heading) },
 	{ "MdBrowser", "web-browser", N_("Open in Bro_wser"), "<shift><control>B", NULL, G_CALLBACK(on_md_open_browser) },
 	{ "MdExportHtml", "text-html", N_("_Export to HTML..."), "<shift><control>E", NULL, G_CALLBACK(on_md_export_html) },
@@ -267,6 +269,8 @@ static const gchar *ui_info =
 "      <separator/>"
 "      <menuitem action='MdRule'/>"
 "      <menuitem action='MdTable'/>"
+"      <menuitem action='MdTableRow'/>"
+"      <menuitem action='MdTableColumn'/>"
 "      <menuitem action='MdAlignTable'/>"
 "    </menu>"
 "    <menu action='Options'>"

@@ -42,6 +42,8 @@ static gint split_permille = 500; /* the editor's share of the split, remembered
 static gboolean place_divider;    /* split_permille is to be applied at the next allocation */
 static guint follow_id;
 static void mark_current(void);
+static void go_to_anchor(const gchar *href);
+static gboolean cb_preview_click(GtkWidget *widget, GdkEventButton *event);
 static guint update_id;
 
 /* ---- rendering state -------------------------------------------------------------------- */
@@ -70,7 +72,17 @@ typedef struct {
 	guint images;            /* per open image, innermost in bit 0: shown as a picture */
 	gint hide_text;          /* inside pictures: their alt text is not shown */
 	GArray *line_source;     /* in a table or code block: source byte of each row or line */
+	GString *heading;        /* the text of the heading being read */
+	gint heading_at;         /* where it starts in the preview */
+	GHashTable *slugs;       /* anchors used so far, for "-1", "-2" on repeated headings */
 } Render;
+
+/* The headings of the preview, for links to "#anchor". */
+typedef struct {
+	gchar *slug;
+	gint preview;
+} Heading;
+static GArray *headings;
 
 /* Where pieces of the source ended up in the preview, to open the preview at the cursor. */
 typedef struct {
@@ -462,6 +474,8 @@ static int enter_block(MD_BLOCKTYPE type, void *detail, void *data)
 		g_snprintf(name, sizeof name, "h%u", ((MD_BLOCK_H_DETAIL *)detail)->level);
 		block_gap(r);
 		push(r, tag(name));
+		r->heading = g_string_new(NULL);
+		r->heading_at = gtk_text_buffer_get_char_count(pbuf);
 		break;
 	}
 	case MD_BLOCK_P:
@@ -583,6 +597,12 @@ static int leave_block(MD_BLOCKTYPE type, void *detail, void *data)
 		gchar name[4];
 		g_snprintf(name, sizeof name, "h%u", ((MD_BLOCK_H_DETAIL *)detail)->level);
 		pop(r, tag(name));
+		if (r->heading) {
+			Heading h = {mdhtml_slug(r->heading->str, r->slugs), r->heading_at};
+			g_array_append_val(headings, h);
+			g_string_free(r->heading, TRUE);
+			r->heading = NULL;
+		}
 		break;
 	}
 	case MD_BLOCK_QUOTE:
@@ -776,6 +796,8 @@ static int text_cb(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size, void *da
 			g_array_append_val(positions, p);
 		}
 	}
+	if (r->heading && type != MD_TEXT_NULLCHAR && type != MD_TEXT_HTML)
+		g_string_append_len(r->heading, text, size);
 	switch (type) {
 	case MD_TEXT_NULLCHAR: insert(r, "\xef\xbf\xbd", -1); break;
 	case MD_TEXT_BR: insert(r, r->in_table ? " " : "\n", 1); break;
@@ -862,6 +884,11 @@ static void build_anchors(const gchar *text)
 	}
 }
 
+static void clear_heading(Heading *h)
+{
+	g_free(h->slug);
+}
+
 static void render(void)
 {
 	GtkTextIter start, end;
@@ -878,6 +905,12 @@ static void render(void)
 	r.source = text;
 	r.source_len = strlen(text);
 	g_array_set_size(positions, 0);
+	if (!headings) {
+		headings = g_array_new(FALSE, FALSE, sizeof(Heading));
+		g_array_set_clear_func(headings, (GDestroyNotify)clear_heading);
+	}
+	g_array_set_size(headings, 0);
+	r.slugs = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
 	rendered_width = 0; /* set again if a table is fitted to the width */
 	gtk_text_buffer_set_text(pbuf, "", 0);
 	r.lists = g_array_new(FALSE, TRUE, sizeof(ListLevel));
@@ -900,6 +933,7 @@ static void render(void)
 	g_slist_free(r.tags);
 	g_free(r.dir);
 	build_anchors(text);
+	g_hash_table_destroy(r.slugs);
 	g_free(text);
 	gtk_adjustment_set_value(adj, position); /* keep the place after an edit */
 }
@@ -912,11 +946,14 @@ static gboolean cb_tag_event(GtkTextTag *t, GObject *object, GdkEvent *event, Gt
 	const gchar *href = g_object_get_data(G_OBJECT(t), "href");
 	(void)object, (void)iter;
 
-	if (!href || event->type != GDK_BUTTON_RELEASE || event->button.button != 1 || href[0] == '#')
+	if (!href || event->type != GDK_BUTTON_RELEASE || event->button.button != 1)
 		return FALSE;
 	if (gtk_text_buffer_get_has_selection(pbuf))
 		return FALSE; /* the click ended a selection */
-	mdhtml_open_uri(href);
+	if (href[0] == '#')
+		go_to_anchor(href);
+	else
+		mdhtml_open_uri(href);
 	return TRUE;
 }
 
@@ -1160,6 +1197,7 @@ GtkWidget *mdpreview_create(void)
 	pbuf = gtk_text_view_get_buffer(GTK_TEXT_VIEW(preview_view));
 	g_signal_connect(G_OBJECT(gtk_text_buffer_get_tag_table(pbuf)), "tag-added", G_CALLBACK(cb_tag_added), NULL);
 	g_signal_connect(G_OBJECT(preview_view), "size-allocate", G_CALLBACK(cb_size_allocate), NULL);
+	g_signal_connect(G_OBJECT(preview_view), "button-release-event", G_CALLBACK(cb_preview_click), NULL);
 	positions = g_array_new(FALSE, FALSE, sizeof(Position));
 
 	preview_sw = gtk_scrolled_window_new(NULL, NULL);
@@ -1257,6 +1295,98 @@ void mdpreview_show_cursor(void)
 {
 	if (shown && replace)
 		target_cursor(0);
+}
+
+/* Where preview character `offset` comes from in the editor's text: the source of the text it is
+ * part of, plus how far into that text it is. */
+static void editor_iter_for(GtkTextIter *iter, gint offset)
+{
+	GtkTextIter start, end;
+	gchar *text, *p, *limit;
+	gsize len, from = 0, until;
+	gint into = 0;
+	guint lo = 0, hi = positions->len;
+
+	while (lo < hi) { /* lo: the first position after `offset` in the preview */
+		guint mid = (lo + hi) / 2;
+		if (g_array_index(positions, Position, mid).preview <= offset)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	gtk_text_buffer_get_bounds(pub->mw->buffer, &start, &end);
+	text = gtk_text_buffer_get_text(pub->mw->buffer, &start, &end, FALSE);
+	len = strlen(text);
+	if (lo > 0) {
+		from = g_array_index(positions, Position, lo - 1).source;
+		into = offset - g_array_index(positions, Position, lo - 1).preview;
+	}
+	until = lo < positions->len ? g_array_index(positions, Position, lo).source : len;
+	p = text + MIN(from, len);
+	limit = text + MIN(MAX(until, from), len);
+	for (; into > 0 && p < limit && *p != '\n'; into--)
+		p = g_utf8_next_char(p);
+	gtk_text_buffer_get_iter_at_offset(pub->mw->buffer, iter, g_utf8_pointer_to_offset(text, MIN(p, text + len)));
+	g_free(text);
+}
+
+/* A click in the preview puts the editor's cursor there: in the split view the editor gets the
+ * focus to edit it (scrolled only if the place is not on the screen); with the preview alone,
+ * the editor is at that place, at the same height, when it comes back. Links are left alone. */
+static gboolean cb_preview_click(GtkWidget *widget, GdkEventButton *event)
+{
+	GtkTextView *view = GTK_TEXT_VIEW(widget);
+	GtkTextIter iter;
+	GSList *tags;
+	gint bx, by, trailing;
+	gboolean link = FALSE;
+
+	if (event->button != 1 || event->type != GDK_BUTTON_RELEASE || gtk_text_buffer_get_has_selection(pbuf) || !shown)
+		return FALSE;
+	gtk_text_view_window_to_buffer_coords(view, gtk_text_view_get_window_type(view, event->window),
+		(gint)event->x, (gint)event->y, &bx, &by);
+	gtk_text_view_get_iter_at_position(view, &iter, &trailing, bx, by);
+	tags = gtk_text_iter_get_tags(&iter);
+	for (GSList *l = tags; l; l = l->next)
+		link |= g_object_get_data(G_OBJECT(l->data), "href") != NULL;
+	g_slist_free(tags);
+	if (link)
+		return FALSE;
+	editor_iter_for(&iter, gtk_text_iter_get_offset(&iter) + trailing);
+	gtk_text_buffer_place_cursor(pub->mw->buffer, &iter);
+	if (replace) {
+		gdouble height = gtk_widget_get_allocated_height(widget);
+		gtk_text_view_scroll_to_mark(GTK_TEXT_VIEW(pub->mw->view), gtk_text_buffer_get_insert(pub->mw->buffer),
+			0, TRUE, 0, height > 0 ? CLAMP(event->y / height, 0, 1) : 0);
+	} else {
+		gtk_text_view_scroll_mark_onscreen(GTK_TEXT_VIEW(pub->mw->view), gtk_text_buffer_get_insert(pub->mw->buffer));
+		gtk_widget_grab_focus(pub->mw->view);
+	}
+	return FALSE;
+}
+
+/* A link to "#anchor": the heading at the top of the editor and of the preview. */
+static void go_to_anchor(const gchar *href)
+{
+	gchar *plain = g_uri_unescape_string(href + 1, NULL), *want = mdhtml_slug(plain ? plain : href + 1, NULL);
+	GtkTextIter iter;
+
+	for (guint i = 0; headings && i < headings->len; i++) {
+		Heading *h = &g_array_index(headings, Heading, i);
+		if (strcmp(h->slug, want))
+			continue;
+		editor_iter_for(&iter, h->preview);
+		gtk_text_iter_set_line_offset(&iter, 0);
+		gtk_text_buffer_place_cursor(pub->mw->buffer, &iter);
+		gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(pub->mw->view), &iter, 0, TRUE, 0, 0);
+		if (replace) {
+			gtk_text_buffer_get_iter_at_offset(pbuf, &iter, h->preview);
+			gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(preview_view), &iter, 0, TRUE, 0, 0);
+		}
+		break;
+	}
+	g_free(want);
+	g_free(plain);
 }
 
 static guint mark_id;

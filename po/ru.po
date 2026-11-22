@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: l3afpad 1.0.2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 06:21+0000\n"
+"POT-Creation-Date: 2026-11-22 06:59+0000\n"
 "PO-Revision-Date: 2026-11-21 18:30+0300\n"
 "Last-Translator: sfslinux <sfslinux@gmail.com>\n"
 "Language-Team: RUSSIAN <ru@li.org>\n"
@@ -56,7 +56,7 @@ msgstr "_Открыть..."
 msgid "Recent _Files"
 msgstr "_Недавние файлы"
 
-#: ../src/menu.c:30 ../src/mdhtml.c:173
+#: ../src/menu.c:30 ../src/mdhtml.c:214
 msgid "_Save"
 msgstr "Со_хранить"
 
@@ -298,34 +298,43 @@ msgid "Ali_gn Table"
 msgstr "_Выровнять таблицу"
 
 #: ../src/menu.c:111
+msgid "Add Table Ro_w"
+msgstr "Д_обавить строку таблицы"
+
+#. also Ctrl+Enter in a table
+#: ../src/menu.c:112
+msgid "A_dd Table Column"
+msgstr "Добавить столб_ец таблицы"
+
+#: ../src/menu.c:113
 msgid "Go to _Heading..."
 msgstr "К _заголовку..."
 
-#: ../src/menu.c:112
+#: ../src/menu.c:114
 msgid "Open in Bro_wser"
 msgstr "Открыть в бра_узере"
 
-#: ../src/menu.c:113
+#: ../src/menu.c:115
 msgid "_Export to HTML..."
 msgstr "_Экспорт в HTML..."
 
-#: ../src/menu.c:156
+#: ../src/menu.c:158
 msgid "_Preview"
 msgstr "_Просмотр"
 
-#: ../src/menu.c:157
+#: ../src/menu.c:159
 msgid "Split _View"
 msgstr "Р_едактор и просмотр"
 
-#: ../src/menu.c:158
+#: ../src/menu.c:160
 msgid "O_utline"
 msgstr "_Оглавление"
 
-#: ../src/menu.c:164
+#: ../src/menu.c:166
 msgid "Preview on the _Right"
 msgstr "Просмотр _справа"
 
-#: ../src/menu.c:165
+#: ../src/menu.c:167
 msgid "Preview _Below"
 msgstr "Просмотр с_низу"
 
@@ -333,7 +342,7 @@ msgstr "Просмотр с_низу"
 msgid "Statistics"
 msgstr "Статистика"
 
-#: ../src/callback.c:167 ../src/file.c:55 ../src/mdhtml.c:91
+#: ../src/callback.c:167 ../src/file.c:55 ../src/mdhtml.c:132
 msgid "Untitled"
 msgstr "Без имени"
 
@@ -342,8 +351,8 @@ msgid "Auto Save Chars"
 msgstr "Автосохранение по изменениям"
 
 #: ../src/callback.c:343 ../src/callback.c:390 ../src/selector.c:156
-#: ../src/dialog.c:42 ../src/mdtools.c:298 ../src/mdtools.c:796
-#: ../src/mdtools.c:1000
+#: ../src/dialog.c:42 ../src/mdtools.c:298 ../src/mdtools.c:932
+#: ../src/mdtools.c:1152
 msgid "_OK"
 msgstr "_OK"
 
@@ -366,7 +375,8 @@ msgid ""
 "Markdown: md4c by Martin Mitáš (MIT); HTML style: github-markdown-css by "
 "Sindre Sorhus (MIT); highlighting from TermMark."
 msgstr ""
-"Простой текстовый редактор с подсветкой синтаксиса и инструментами Markdown.\n"
+"Простой текстовый редактор с подсветкой синтаксиса и инструментами "
+"Markdown.\n"
 "\n"
 "Markdown: md4c, Martin Mitáš (MIT); оформление HTML: github-markdown-css, "
 "Sindre Sorhus (MIT); подсветка из TermMark."
@@ -390,8 +400,8 @@ msgid "Other Codeset"
 msgstr "Другая кодировка"
 
 #: ../src/selector.c:155 ../src/selector.c:302 ../src/dialog.c:68
-#: ../src/mdtools.c:298 ../src/mdtools.c:796 ../src/mdtools.c:1000
-#: ../src/mdhtml.c:173
+#: ../src/mdtools.c:298 ../src/mdtools.c:932 ../src/mdtools.c:1152
+#: ../src/mdhtml.c:214
 msgid "_Cancel"
 msgstr "_Отмена"
 
@@ -539,36 +549,36 @@ msgid "Save the document first: a pasted image is saved next to it."
 msgstr ""
 "Сначала сохраните документ: вставленная картинка сохраняется рядом с ним."
 
-#: ../src/mdtools.c:794
+#: ../src/mdtools.c:930
 msgid "Insert Table"
 msgstr "Вставка таблицы"
 
-#: ../src/mdtools.c:808
+#: ../src/mdtools.c:944
 msgid "_Columns:"
 msgstr "_Столбцов:"
 
-#: ../src/mdtools.c:812
+#: ../src/mdtools.c:948
 msgid "_Rows:"
 msgstr "С_трок:"
 
-#: ../src/mdtools.c:830 ../src/mdtools.c:857
+#: ../src/mdtools.c:966 ../src/mdtools.c:993
 #, c-format
 msgid "Column %d"
 msgstr "Столбец %d"
 
-#: ../src/mdtools.c:998
+#: ../src/mdtools.c:1150
 msgid "Go to Heading"
 msgstr "Переход к заголовку"
 
-#: ../src/mdpreview.c:544
+#: ../src/mdpreview.c:558
 msgid "Notes"
 msgstr "Сноски"
 
-#: ../src/mdhtml.c:114
+#: ../src/mdhtml.c:155
 msgid "not UTF-8 text"
 msgstr "не текст в UTF-8"
 
-#: ../src/mdhtml.c:172
+#: ../src/mdhtml.c:213
 msgid "Export to HTML"
 msgstr "Экспорт в HTML"
 

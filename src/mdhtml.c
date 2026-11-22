@@ -49,6 +49,46 @@ static void append(const MD_CHAR *text, MD_SIZE size, void *data)
 	g_string_append_len(data, text, size);
 }
 
+/* id="anchor" on md4c's <h1>..<h6>, as GitHub names them, so links to "#anchor" work. */
+static void add_heading_ids(GString *html)
+{
+	GHashTable *used = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+	gsize at = 0;
+
+	while (at < html->len) {
+		gchar *h = strstr(html->str + at, "<h"), *close;
+		const gchar *end;
+		GString *text;
+		gchar *slug, *id;
+		if (!h)
+			break;
+		at = h - html->str + 2;
+		if (h[2] < '1' || h[2] > '6' || h[3] != '>' || !(close = strstr(h, "</h")))
+			continue;
+		text = g_string_new(NULL);
+		for (const gchar *p = h + 4; p < close; p++) { /* the text without tags and entities */
+			if (*p == '<' && (end = strchr(p, '>')) && end < close)
+				p = end;
+			else if (*p == '&' && (end = strchr(p, ';')) && end < close) {
+				static const gchar *entities[][2] = {{"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}};
+				for (guint i = 0; i < G_N_ELEMENTS(entities); i++)
+					if (!strncmp(p, entities[i][0], end - p + 1))
+						g_string_append(text, entities[i][1]);
+				p = end;
+			} else
+				g_string_append_c(text, *p);
+		}
+		slug = mdhtml_slug(text->str, used);
+		id = g_strdup_printf(" id=\"%s\"", slug);
+		g_string_insert(html, h - html->str + 3, id);
+		at += strlen(id);
+		g_free(id);
+		g_free(slug);
+		g_string_free(text, TRUE);
+	}
+	g_hash_table_destroy(used);
+}
+
 /* Markdown `text` as an HTML page titled `name`; relative links and images are taken from
  * `base_dir` if given. */
 static gchar *page_html(const gchar *text, const gchar *name, const gchar *base_dir)
@@ -75,6 +115,7 @@ static gchar *page_html(const gchar *text, const gchar *name, const gchar *base_
 		github_css, page_css);
 	md_html(md, strlen(md), append, out,
 		MD_DIALECT_GITHUB | MD_FLAG_HIGHLIGHT | MD_FLAG_LATEXMATHSPANS | MD_FLAG_WIKILINKS, 0);
+	add_heading_ids(out);
 	g_string_append(out, "</body>\n</html>\n");
 	g_free(title);
 	return g_string_free(out, FALSE);
@@ -189,6 +230,36 @@ void on_md_export_html(void)
 	gtk_widget_destroy(dialog);
 	g_free(md_dir);
 	g_free(name);
+}
+
+/* The anchor of a heading as GitHub makes it: lower case, letters (any script), digits, "-"
+ * and "_" kept, spaces to "-", the rest dropped; "-1", "-2" for repeated ones (`used` collects
+ * them, may be NULL). "Привет, мир!" -> "привет-мир". */
+gchar *mdhtml_slug(const gchar *heading, GHashTable *used)
+{
+	gchar *lower = g_utf8_strdown(heading, -1), *slug;
+	GString *out = g_string_new(NULL);
+
+	for (const gchar *p = g_strstrip(lower); *p; p = g_utf8_next_char(p)) {
+		gunichar c = g_utf8_get_char(p);
+		if (g_unichar_isalnum(c) || c == '-' || c == '_')
+			g_string_append_unichar(out, c);
+		else if (c == ' ')
+			g_string_append_c(out, '-');
+	}
+	g_free(lower);
+	slug = g_string_free(out, FALSE);
+	if (used) {
+		gchar *base = slug;
+		slug = g_strdup(base);
+		for (gint n = 1; g_hash_table_contains(used, slug); n++) {
+			g_free(slug);
+			slug = g_strdup_printf("%s-%d", base, n);
+		}
+		g_free(base);
+		g_hash_table_add(used, g_strdup(slug));
+	}
+	return slug;
 }
 
 /* Opens a page or link: $BROWSER (a command, may have arguments) if set, else xdg-open, else
