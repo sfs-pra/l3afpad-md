@@ -730,11 +730,16 @@ static gint cell_at(const gchar *line, gint offset)
 	return MAX(0, pipes - (leading ? 1 : 0));
 }
 
-/* Rewrites the table around `line` with the pipes lined up: a row added after row `add_row`
- * and a column after column `add_col` (-1: none), then the cursor in cell (`row`, `col`), its
- * text selected; with `row` < 0 the cursor keeps its place. FALSE (nothing done) when `line` is
- * not in a table: lines with pipes and a "|---|" row. Rows count from the table's first line. */
-static gboolean rewrite_table(gint line, gint add_row, gint add_col, gint row, gint col)
+/* What rewrite_table does besides lining the pipes up. */
+typedef enum { TABLE_ALIGN, TABLE_ADD_ROW, TABLE_ADD_COLUMN, TABLE_DELETE_ROW, TABLE_DELETE_COLUMN,
+	TABLE_COLUMN_LEFT, TABLE_COLUMN_RIGHT } TableOp;
+
+/* Rewrites the table around `line` with the pipes lined up, after `op` on row `op_row` or column
+ * `op_col` (a row is added after `op_row`, a column after `op_col`); then the cursor goes to cell
+ * (`row`, `col`), its text selected; with `row` < 0 the cursor keeps its place. FALSE (nothing
+ * done) when `line` is not in a table (lines with pipes and a "|---|" row) or `op` cannot be
+ * done (the header row, the last column). Rows count from the table's first line. */
+static gboolean rewrite_table(gint line, TableOp op, gint op_row, gint op_col, gint row, gint col)
 {
 	GtkTextIter iter;
 	gint first, last, cols = 0, sep = -1, cursor_line, cursor_col, target = -1, target_len = 0;
@@ -755,25 +760,35 @@ static gboolean rewrite_table(gint line, gint add_row, gint add_col, gint row, g
 		cols = MAX(cols, (gint)cells->len);
 		g_ptr_array_add(rows, cells);
 	}
-	if (sep < 0) {
+	if (sep < 0 || (op == TABLE_DELETE_ROW && op_row <= sep) || (op == TABLE_DELETE_COLUMN && cols < 2)
+		|| (op == TABLE_COLUMN_LEFT && op_col < 1) || (op == TABLE_COLUMN_RIGHT && op_col + 1 >= cols)) {
 		g_ptr_array_unref(rows);
 		return FALSE;
 	}
-	if (add_row >= 0) {
+	for (guint r = 0; r < rows->len; r++) /* every row as wide as the table */
+		while ((gint)((GPtrArray *)rows->pdata[r])->len < cols)
+			g_ptr_array_add(rows->pdata[r], g_strdup((gint)r == sep ? "---" : ""));
+	if (op == TABLE_ADD_ROW) {
 		GPtrArray *cells = g_ptr_array_new_with_free_func(g_free);
 		for (gint c = 0; c < cols; c++)
 			g_ptr_array_add(cells, g_strdup(""));
-		g_ptr_array_insert(rows, MAX(add_row, sep) + 1, cells);
-	}
-	if (add_col >= 0) {
-		for (guint r = 0; r < rows->len; r++) {
-			GPtrArray *cells = rows->pdata[r];
-			while ((gint)cells->len <= add_col)
-				g_ptr_array_add(cells, g_strdup((gint)r == sep ? "---" : ""));
-			g_ptr_array_insert(cells, add_col + 1, g_strdup((gint)r == sep ? "---" : ""));
+		g_ptr_array_insert(rows, MAX(op_row, sep) + 1, cells);
+	} else if (op == TABLE_DELETE_ROW)
+		g_ptr_array_remove_index(rows, op_row);
+	for (guint r = 0; r < rows->len; r++) {
+		GPtrArray *cells = rows->pdata[r];
+		if (op == TABLE_ADD_COLUMN)
+			g_ptr_array_insert(cells, op_col + 1, g_strdup((gint)r == sep ? "---" : ""));
+		else if (op == TABLE_DELETE_COLUMN)
+			g_ptr_array_remove_index(cells, op_col);
+		else if (op == TABLE_COLUMN_LEFT || op == TABLE_COLUMN_RIGHT) {
+			gint other = op == TABLE_COLUMN_LEFT ? op_col - 1 : op_col + 1;
+			gpointer swap = cells->pdata[op_col];
+			cells->pdata[op_col] = cells->pdata[other];
+			cells->pdata[other] = swap;
 		}
-		cols++;
 	}
+	cols += op == TABLE_ADD_COLUMN ? 1 : op == TABLE_DELETE_COLUMN ? -1 : 0;
 	widths = g_new0(gint, cols);
 	aligns = g_new0(gchar, cols);
 	for (guint r = 0; r < rows->len; r++) {
@@ -888,7 +903,7 @@ static gboolean table_tab(gboolean back)
 		if (row > last - first)
 			add = last - first; /* past the end: a new row */
 	}
-	return rewrite_table(first, add, -1, row, col);
+	return rewrite_table(first, add >= 0 ? TABLE_ADD_ROW : TABLE_ALIGN, add, -1, row, col);
 }
 
 /* Pads the cells of the table at the cursor so the pipes line up. */
@@ -897,7 +912,7 @@ void on_md_align_table(void)
 	GtkTextIter iter;
 
 	gtk_text_buffer_get_iter_at_mark(BUFFER, &iter, gtk_text_buffer_get_insert(BUFFER));
-	rewrite_table(gtk_text_iter_get_line(&iter), -1, -1, -1, -1);
+	rewrite_table(gtk_text_iter_get_line(&iter), TABLE_ALIGN, -1, -1, -1, -1);
 }
 
 /* A row under the cursor's (under the header in the header), the cursor in the same column. */
@@ -906,7 +921,7 @@ void on_md_table_add_row(void)
 	gint row, col, first, last, sep;
 
 	if (table_cursor(&row, &col, &first, &last, &sep))
-		rewrite_table(first, row, -1, MAX(row, sep) + 1, col);
+		rewrite_table(first, TABLE_ADD_ROW, row, -1, MAX(row, sep) + 1, col);
 }
 
 /* A column right of the cursor's, the cursor in it. */
@@ -915,7 +930,43 @@ void on_md_table_add_column(void)
 	gint row, col, first, last, sep;
 
 	if (table_cursor(&row, &col, &first, &last, &sep))
-		rewrite_table(first, -1, col, row == sep ? 0 : row, col + 1);
+		rewrite_table(first, TABLE_ADD_COLUMN, -1, col, row == sep ? 0 : row, col + 1);
+}
+
+/* The cursor's row (not the header), the cursor then on the same column of the next row, or of
+ * the previous one at the end. */
+void on_md_table_delete_row(void)
+{
+	gint row, col, first, last, sep;
+
+	if (table_cursor(&row, &col, &first, &last, &sep))
+		rewrite_table(first, TABLE_DELETE_ROW, row, -1, row < last - first ? row : row - 1 > sep ? row - 1 : 0, col);
+}
+
+/* The cursor's column (not the only one). */
+void on_md_table_delete_column(void)
+{
+	gint row, col, first, last, sep;
+
+	if (table_cursor(&row, &col, &first, &last, &sep))
+		rewrite_table(first, TABLE_DELETE_COLUMN, -1, col, row == sep ? 0 : row, MAX(col - 1, 0));
+}
+
+/* The cursor's column one place left or right, the cursor going with it. */
+void on_md_table_column_left(void)
+{
+	gint row, col, first, last, sep;
+
+	if (table_cursor(&row, &col, &first, &last, &sep))
+		rewrite_table(first, TABLE_COLUMN_LEFT, -1, col, row == sep ? 0 : row, col - 1);
+}
+
+void on_md_table_column_right(void)
+{
+	gint row, col, first, last, sep;
+
+	if (table_cursor(&row, &col, &first, &last, &sep))
+		rewrite_table(first, TABLE_COLUMN_RIGHT, -1, col, row == sep ? 0 : row, col + 1);
 }
 
 /* Asks for the size and inserts an aligned empty table on its own lines. */
@@ -998,6 +1049,105 @@ void on_md_table(void)
 
 /* ---- keys: smart lists ------------------------------------------------------------------- */
 
+/* Whether line text `t` is still part of a list whose items are at `indent`: an item there, or
+ * anything indented deeper (nested items, continued text). */
+static gboolean in_list_at(const gchar *t, gint indent)
+{
+	ListItem o;
+	gint lead = strspn(t, " \t");
+
+	if (parse_list_item(t, &o))
+		return o.indent >= indent;
+	return t[lead] && lead > indent;
+}
+
+/* Renumbers the numbered list whose items are at the indent of `line`'s item, from the first
+ * item's number; joined to the edit before it in the undo history. */
+static void renumber_list(gint line)
+{
+	ListItem it;
+	GtkTextIter iter;
+	GString *out;
+	gchar *t = line_text(line);
+	gint indent, first, last, lines = gtk_text_buffer_get_line_count(BUFFER), number = -1;
+	gint cursor_line, cursor_col, shift = 0;
+	gboolean changed = FALSE;
+
+	if (!parse_list_item(t, &it) || !it.ordered) {
+		g_free(t);
+		return;
+	}
+	g_free(t);
+	indent = it.indent;
+	for (first = line; first > 0; first--) {
+		gchar *p = line_text(first - 1);
+		gboolean in = in_list_at(p, indent);
+		g_free(p);
+		if (!in)
+			break;
+	}
+	for (last = line; last + 1 < lines; last++) {
+		gchar *p = line_text(last + 1);
+		gboolean in = in_list_at(p, indent);
+		g_free(p);
+		if (!in)
+			break;
+	}
+	gtk_text_buffer_get_iter_at_mark(BUFFER, &iter, gtk_text_buffer_get_insert(BUFFER));
+	cursor_line = gtk_text_iter_get_line(&iter);
+	cursor_col = gtk_text_iter_get_line_offset(&iter);
+	out = g_string_new(NULL);
+	for (gint l = first; l <= last; l++) {
+		gchar *p = line_text(l);
+		ListItem o;
+		if (l > first)
+			g_string_append_c(out, '\n');
+		if (parse_list_item(p, &o) && o.ordered && o.indent == indent) {
+			gint digits = strspn(p + o.indent, "0123456789");
+			gchar *num;
+			if (number < 0)
+				number = o.number;
+			num = g_strdup_printf("%d", number++);
+			if (strncmp(p + o.indent, num, digits) || (gint)strlen(num) != digits)
+				changed = TRUE;
+			if (l == cursor_line && cursor_col > o.indent)
+				shift = (gint)strlen(num) - digits;
+			g_string_append_printf(out, "%.*s%s%s", o.indent, p, num, p + o.indent + digits);
+			g_free(num);
+		} else
+			g_string_append(out, p);
+		g_free(p);
+	}
+	if (changed) {
+		undo_join_next(BUFFER);
+		replace_range(line_start(first), line_end(last), out->str);
+		gtk_text_buffer_get_iter_at_line(BUFFER, &iter, cursor_line);
+		gtk_text_iter_set_line_offset(&iter, MIN(MAX(cursor_col + shift, 0), line_end(cursor_line) - line_start(cursor_line)));
+		gtk_text_buffer_place_cursor(BUFFER, &iter);
+	}
+	g_string_free(out, TRUE);
+}
+
+/* The numbered list containing a line one level out from `line` (above it, less indented). */
+static void renumber_outer_list(gint line)
+{
+	gchar *t = line_text(line);
+	gint indent = strspn(t, " \t");
+
+	g_free(t);
+	for (gint l = line - 1; l >= 0; l--) {
+		ListItem o;
+		gchar *p = line_text(l);
+		gboolean item = parse_list_item(p, &o), blank = !p[strspn(p, " \t")];
+		g_free(p);
+		if (blank)
+			return;
+		if (item && o.indent < indent) {
+			renumber_list(l);
+			return;
+		}
+	}
+}
 /* Enter continues a list item (an empty item ends the list), Tab/Shift+Tab nest an item,
  * Ctrl+Enter ticks a task. Returns TRUE if the key was handled. */
 gboolean mdtools_key_press(GtkWidget *view, GdkEventKey *event)
@@ -1057,6 +1207,7 @@ gboolean mdtools_key_press(GtkWidget *view, GdkEventKey *event)
 			replace_range(start + offset, start + offset, next);
 			g_free(marker);
 			g_free(next);
+			renumber_list(line + 1); /* the items after the new one */
 		}
 		handled = TRUE;
 	} else if (event->keyval == GDK_KEY_Tab && !mods) {
@@ -1068,6 +1219,8 @@ gboolean mdtools_key_press(GtkWidget *view, GdkEventKey *event)
 		g_free(replacement);
 		gtk_text_buffer_get_iter_at_offset(BUFFER, &iter, start + MAX(0, offset + shift));
 		gtk_text_buffer_place_cursor(BUFFER, &iter);
+		renumber_list(line);       /* among the nested items */
+		renumber_outer_list(line); /* the list it left */
 		handled = TRUE;
 	} else if (event->keyval == GDK_KEY_ISO_Left_Tab || (event->keyval == GDK_KEY_Tab && mods == GDK_SHIFT_MASK)) {
 		gint drop = MIN(it.indent, t[0] == '\t' ? 1 : 2);
@@ -1075,6 +1228,10 @@ gboolean mdtools_key_press(GtkWidget *view, GdkEventKey *event)
 			replace_range(start, start + drop, "");
 		gtk_text_buffer_get_iter_at_offset(BUFFER, &iter, start + MAX(0, offset - drop));
 		gtk_text_buffer_place_cursor(BUFFER, &iter);
+		if (drop) {
+			renumber_list(line);     /* among the items it joined */
+			renumber_list(line + 1); /* the nested ones it left, if any */
+		}
 		handled = TRUE;
 	}
 	if (handled)

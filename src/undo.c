@@ -290,6 +290,13 @@ void undo_break_sequence(void)
 	prev_keyval = 0;
 }
 
+/* The next edit is undone together with the last one (an automatic follow-up to it). */
+void undo_join_next(GtkTextBuffer *buffer)
+{
+	undo_flush_temporal_buffer(buffer);
+	undo_set_sequency(TRUE);
+}
+
 void undo_set_sequency_reserve(void)
 {
 	seq_reserve = TRUE;

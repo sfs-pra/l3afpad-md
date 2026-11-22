@@ -28,6 +28,7 @@ void undo_init(GtkWidget *view, GtkWidget *undo_button, GtkWidget *redo_button);
 void undo_set_sequency(gboolean seq);
 void undo_set_sequency_reserve(void);
 void undo_break_sequence(void);
+void undo_join_next(GtkTextBuffer *buffer);
 void undo_undo(GtkTextBuffer *buffer);
 void undo_redo(GtkTextBuffer *buffer);
 

@@ -111,6 +111,11 @@ static GtkActionEntry markdown_items[] =
 	{ "MdAlignTable", "format-justify-fill", N_("Ali_gn Table"), "<shift><control>T", NULL, G_CALLBACK(on_md_align_table) },
 	{ "MdTableRow", NULL, N_("Add Table Ro_w"), NULL, NULL, G_CALLBACK(on_md_table_add_row) }, /* also Ctrl+Enter in a table */
 	{ "MdTableColumn", NULL, N_("A_dd Table Column"), NULL, NULL, G_CALLBACK(on_md_table_add_column) },
+	{ "MdTableMenu", NULL, N_("T_able"), NULL, NULL, NULL },
+	{ "MdTableDeleteRow", NULL, N_("D_elete Row"), NULL, NULL, G_CALLBACK(on_md_table_delete_row) },
+	{ "MdTableDeleteColumn", NULL, N_("Delete Colu_mn"), NULL, NULL, G_CALLBACK(on_md_table_delete_column) },
+	{ "MdTableColumnLeft", NULL, N_("Move Column _Left"), "<shift><alt>Left", NULL, G_CALLBACK(on_md_table_column_left) },
+	{ "MdTableColumnRight", NULL, N_("Move Column _Right"), "<shift><alt>Right", NULL, G_CALLBACK(on_md_table_column_right) },
 	{ "MdGotoHeading", "go-jump", N_("Go to _Heading..."), "<shift><control>J", NULL, G_CALLBACK(on_md_goto_heading) },
 	{ "MdBrowser", "web-browser", N_("Open in Bro_wser"), "<shift><control>B", NULL, G_CALLBACK(on_md_open_browser) },
 	{ "MdExportHtml", "text-html", N_("_Export to HTML..."), "<shift><control>E", NULL, G_CALLBACK(on_md_export_html) },
@@ -269,10 +274,18 @@ static const gchar *ui_info =
 "      <menuitem action='MdCodeBlock'/>"
 "      <separator/>"
 "      <menuitem action='MdRule'/>"
-"      <menuitem action='MdTable'/>"
-"      <menuitem action='MdTableRow'/>"
-"      <menuitem action='MdTableColumn'/>"
-"      <menuitem action='MdAlignTable'/>"
+"      <menu action='MdTableMenu'>"
+"        <menuitem action='MdTable'/>"
+"        <separator/>"
+"        <menuitem action='MdTableRow'/>"
+"        <menuitem action='MdTableColumn'/>"
+"        <menuitem action='MdTableDeleteRow'/>"
+"        <menuitem action='MdTableDeleteColumn'/>"
+"        <menuitem action='MdTableColumnLeft'/>"
+"        <menuitem action='MdTableColumnRight'/>"
+"        <separator/>"
+"        <menuitem action='MdAlignTable'/>"
+"      </menu>"
 "    </menu>"
 "    <menu action='Options'>"
 "      <menuitem action='AutoIndent'/>"

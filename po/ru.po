@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: l3afpad 1.0.2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 07:13+0000\n"
+"POT-Creation-Date: 2026-11-22 08:15+0000\n"
 "PO-Revision-Date: 2026-11-21 18:30+0300\n"
 "Last-Translator: sfslinux <sfslinux@gmail.com>\n"
 "Language-Team: RUSSIAN <ru@li.org>\n"
@@ -311,260 +311,280 @@ msgid "A_dd Table Column"
 msgstr "Добавить столб_ец таблицы"
 
 #: ../src/menu.c:114
+msgid "T_able"
+msgstr "_Таблица"
+
+#: ../src/menu.c:115
+msgid "D_elete Row"
+msgstr "_Удалить строку"
+
+#: ../src/menu.c:116
+msgid "Delete Colu_mn"
+msgstr "Удалить столбе_ц"
+
+#: ../src/menu.c:117
+msgid "Move Column _Left"
+msgstr "Столбец _налево"
+
+#: ../src/menu.c:118
+msgid "Move Column _Right"
+msgstr "Столбец н_аправо"
+
+#: ../src/menu.c:119
 msgid "Go to _Heading..."
 msgstr "К _заголовку..."
 
-#: ../src/menu.c:115
+#: ../src/menu.c:120
 msgid "Open in Bro_wser"
 msgstr "Открыть в бра_узере"
 
-#: ../src/menu.c:116
+#: ../src/menu.c:121
 msgid "_Export to HTML..."
 msgstr "_Экспорт в HTML..."
 
-#: ../src/menu.c:159
+#: ../src/menu.c:164
 msgid "_Preview"
 msgstr "_Просмотр"
 
-#: ../src/menu.c:160
+#: ../src/menu.c:165
 msgid "Split _View"
 msgstr "Р_едактор и просмотр"
 
-#: ../src/menu.c:161
+#: ../src/menu.c:166
 msgid "O_utline"
 msgstr "_Оглавление"
 
-#: ../src/menu.c:167
+#: ../src/menu.c:172
 msgid "Preview on the _Right"
 msgstr "Просмотр _справа"
 
-#: ../src/menu.c:168
+#: ../src/menu.c:173
 msgid "Preview _Below"
 msgstr "Просмотр с_низу"
 
-#: ../src/callback.c:164
+#: ../src/callback.c:166
 msgid "Statistics"
 msgstr "Статистика"
 
-#: ../src/callback.c:167 ../src/file.c:55 ../src/mdhtml.c:132
+#: ../src/callback.c:169 ../src/file.c:55 ../src/mdhtml.c:132
 msgid "Untitled"
 msgstr "Без имени"
 
-#: ../src/callback.c:339
+#: ../src/callback.c:342
 msgid "Auto Save Chars"
 msgstr "Автосохранение по изменениям"
 
-#: ../src/callback.c:345 ../src/callback.c:392 ../src/selector.c:156
-#: ../src/dialog.c:42 ../src/mdtools.c:298 ../src/mdtools.c:932
-#: ../src/mdtools.c:1152
+#: ../src/callback.c:348 ../src/callback.c:395 ../src/selector.c:156
+#: ../src/dialog.c:42 ../src/mdtools.c:298 ../src/mdtools.c:983
+#: ../src/mdtools.c:1309
 msgid "_OK"
 msgstr "_OK"
 
-#: ../src/callback.c:352
+#: ../src/callback.c:355
 msgid "Changes to _trigger auto-save:"
 msgstr "_Изменений до автосохранения:"
 
-#: ../src/callback.c:386
+#: ../src/callback.c:389
 msgid "Auto Save Seconds"
 msgstr "Автосохранение по времени"
 
-#: ../src/callback.c:399
+#: ../src/callback.c:402
 msgid "Seconds before _auto-save:"
 msgstr "_Секунд до автосохранения:"
 
-#: ../src/callback.c:443
+#: ../src/callback.c:446
 msgid "Files"
 msgstr "Файлы"
 
-#: ../src/callback.c:444
+#: ../src/callback.c:447
 msgid "New window"
 msgstr "Новое окно"
 
-#: ../src/callback.c:444 ../src/selector.c:298
+#: ../src/callback.c:447 ../src/selector.c:298
 msgid "Open"
 msgstr "Открытие файла"
 
-#: ../src/callback.c:444
+#: ../src/callback.c:447
 msgid "Save"
 msgstr "Сохранить"
 
-#: ../src/callback.c:445
+#: ../src/callback.c:448
 msgid "Save as"
 msgstr "Сохранить как"
 
-#: ../src/callback.c:445
+#: ../src/callback.c:448
 msgid "Close the file"
 msgstr "Закрыть файл"
 
-#: ../src/callback.c:446
+#: ../src/callback.c:449
 msgid "Print"
 msgstr "Печать"
 
-#: ../src/callback.c:446
+#: ../src/callback.c:449
 msgid "Quit"
 msgstr "Выход"
 
-#: ../src/callback.c:447
+#: ../src/callback.c:450
 msgid "Editing and search"
 msgstr "Правка и поиск"
 
-#: ../src/callback.c:448
+#: ../src/callback.c:451
 msgid "Undo"
 msgstr "Отменить"
 
-#: ../src/callback.c:448
+#: ../src/callback.c:451
 msgid "Redo (also Ctrl+Y)"
 msgstr "Повторить (также Ctrl+Y)"
 
-#: ../src/callback.c:449 ../src/search.c:316
+#: ../src/callback.c:452 ../src/search.c:316
 msgid "Find"
 msgstr "Поиск"
 
-#: ../src/callback.c:449
+#: ../src/callback.c:452
 msgid "Find next (also F3)"
 msgstr "Найти далее (также F3)"
 
-#: ../src/callback.c:450
+#: ../src/callback.c:453
 msgid "Find previous (also Shift+F3)"
 msgstr "Найти ранее (также Shift+F3)"
 
-#: ../src/callback.c:450
+#: ../src/callback.c:453
 msgid "Replace (also Ctrl+R)"
 msgstr "Заменить (также Ctrl+R)"
 
-#: ../src/callback.c:451
+#: ../src/callback.c:454
 msgid "Go to line"
 msgstr "Перейти к строке"
 
-#: ../src/callback.c:452
+#: ../src/callback.c:455
 msgid "Window"
 msgstr "Окно"
 
-#: ../src/callback.c:453
+#: ../src/callback.c:456
 msgid "Hide or show the menu bar"
 msgstr "Скрыть или показать меню"
 
-#: ../src/callback.c:453
+#: ../src/callback.c:456
 msgid "Always on top"
 msgstr "Поверх всех окон"
 
-#: ../src/callback.c:454
+#: ../src/callback.c:457
 msgid "Markdown: view"
 msgstr "Markdown: вид"
 
-#: ../src/callback.c:455
+#: ../src/callback.c:458
 msgid "Preview instead of the editor"
 msgstr "Просмотр вместо редактора"
 
-#: ../src/callback.c:456
+#: ../src/callback.c:459
 msgid "Editor and preview side by side"
 msgstr "Редактор и просмотр рядом"
 
-#: ../src/callback.c:457
+#: ../src/callback.c:460
 msgid "Outline of the headings"
 msgstr "Оглавление"
 
-#: ../src/callback.c:458
+#: ../src/callback.c:461
 msgid "Go to a heading"
 msgstr "Перейти к заголовку"
 
-#: ../src/callback.c:459
+#: ../src/callback.c:462
 msgid "Open in the browser"
 msgstr "Открыть в браузере"
 
-#: ../src/callback.c:459 ../src/mdhtml.c:213
+#: ../src/callback.c:462 ../src/mdhtml.c:213
 msgid "Export to HTML"
 msgstr "Экспорт в HTML"
 
-#: ../src/callback.c:460
+#: ../src/callback.c:463
 msgid "Markdown: editing"
 msgstr "Markdown: правка"
 
-#: ../src/callback.c:461
+#: ../src/callback.c:464
 msgid "Bold"
 msgstr "Жирный"
 
-#: ../src/callback.c:461
+#: ../src/callback.c:464
 msgid "Italic"
 msgstr "Курсив"
 
-#: ../src/callback.c:461
+#: ../src/callback.c:464
 msgid "Code"
 msgstr "Код"
 
-#: ../src/callback.c:462
+#: ../src/callback.c:465
 msgid "Link"
 msgstr "Ссылка"
 
-#: ../src/callback.c:462
+#: ../src/callback.c:465
 msgid "Image"
 msgstr "Картинка"
 
-#: ../src/callback.c:463
+#: ../src/callback.c:466
 msgid "Ctrl+1 … Ctrl+6"
 msgstr "Ctrl+1 … Ctrl+6"
 
-#: ../src/callback.c:463
+#: ../src/callback.c:466
 msgid "Heading 1 … 6"
 msgstr "Заголовок 1 … 6"
 
-#: ../src/callback.c:464
+#: ../src/callback.c:467
 msgid "Enter"
 msgstr "Enter"
 
-#: ../src/callback.c:464
+#: ../src/callback.c:467
 msgid "In a list: the next item; on an empty item: the end of the list"
 msgstr "В списке: следующий пункт; на пустом пункте: конец списка"
 
-#: ../src/callback.c:465 ../src/callback.c:467
+#: ../src/callback.c:468 ../src/callback.c:470
 msgid "Tab, Shift+Tab"
 msgstr "Tab, Shift+Tab"
 
-#: ../src/callback.c:465
+#: ../src/callback.c:468
 msgid "In a list: nest or unnest the item"
 msgstr "В списке: сдвинуть пункт вправо или влево"
 
-#: ../src/callback.c:466
+#: ../src/callback.c:469
 msgid "Ctrl+Enter"
 msgstr "Ctrl+Enter"
 
-#: ../src/callback.c:466
+#: ../src/callback.c:469
 msgid "On a task: tick it; in a table: a new row"
 msgstr "На задаче: отметить; в таблице: новая строка"
 
-#: ../src/callback.c:467
+#: ../src/callback.c:470
 msgid "In a table: the next or previous cell"
 msgstr "В таблице: следующая или предыдущая ячейка"
 
-#: ../src/callback.c:468
+#: ../src/callback.c:471
 msgid "Align the table"
 msgstr "Выровнять таблицу"
 
-#: ../src/callback.c:469
+#: ../src/callback.c:472
 msgid "Ctrl+V"
 msgstr "Ctrl+V"
 
-#: ../src/callback.c:469
+#: ../src/callback.c:472
 msgid "An image on the clipboard: saved next to the document and inserted"
 msgstr "Картинка в буфере обмена: сохраняется рядом с документом и вставляется"
 
-#: ../src/callback.c:470
+#: ../src/callback.c:473
 msgid "Click"
 msgstr "Щелчок"
 
-#: ../src/callback.c:470
+#: ../src/callback.c:473
 msgid "In the preview: the editor's cursor goes there"
 msgstr "В просмотре: курсор редактора переходит туда"
 
-#: ../src/callback.c:472
+#: ../src/callback.c:475
 msgid "Keyboard Shortcuts"
 msgstr "Сочетания клавиш"
 
-#: ../src/callback.c:473
+#: ../src/callback.c:476
 msgid "_Close"
 msgstr "_Закрыть"
 
-#: ../src/callback.c:543
+#: ../src/callback.c:546
 msgid ""
 "Simple text editor with syntax highlighting and Markdown tools.\n"
 "\n"
@@ -596,7 +616,7 @@ msgid "Other Codeset"
 msgstr "Другая кодировка"
 
 #: ../src/selector.c:155 ../src/selector.c:302 ../src/dialog.c:68
-#: ../src/mdtools.c:298 ../src/mdtools.c:932 ../src/mdtools.c:1152
+#: ../src/mdtools.c:298 ../src/mdtools.c:983 ../src/mdtools.c:1309
 #: ../src/mdhtml.c:214
 msgid "_Cancel"
 msgstr "_Отмена"
@@ -635,20 +655,20 @@ msgstr "Ко_дировка символов:"
 msgid "'%s' already exists. Overwrite?"
 msgstr "'%s' уже существует. Перезаписать?"
 
-#: ../src/file.c:247
+#: ../src/file.c:248
 #, c-format
 msgid "Can't convert codeset to '%s'"
 msgstr "Не удалось преобразовать кодировку в '%s'"
 
-#: ../src/file.c:266
+#: ../src/file.c:267
 msgid "Can't open file to write"
 msgstr "Не удалось открыть файл для записи"
 
-#: ../src/file.c:271
+#: ../src/file.c:272
 msgid "Can't write file"
 msgstr "Не удалось записать файл"
 
-#: ../src/file.c:326
+#: ../src/file.c:327
 #, c-format
 msgid ""
 "<u>Totals count</u>\n"
@@ -737,24 +757,24 @@ msgid "Save the document first: a pasted image is saved next to it."
 msgstr ""
 "Сначала сохраните документ: вставленная картинка сохраняется рядом с ним."
 
-#: ../src/mdtools.c:930
+#: ../src/mdtools.c:981
 msgid "Insert Table"
 msgstr "Вставка таблицы"
 
-#: ../src/mdtools.c:944
+#: ../src/mdtools.c:995
 msgid "_Columns:"
 msgstr "_Столбцов:"
 
-#: ../src/mdtools.c:948
+#: ../src/mdtools.c:999
 msgid "_Rows:"
 msgstr "С_трок:"
 
-#: ../src/mdtools.c:966 ../src/mdtools.c:993
+#: ../src/mdtools.c:1017 ../src/mdtools.c:1044
 #, c-format
 msgid "Column %d"
 msgstr "Столбец %d"
 
-#: ../src/mdtools.c:1150
+#: ../src/mdtools.c:1307
 msgid "Go to Heading"
 msgstr "Переход к заголовку"
 
@@ -765,6 +785,30 @@ msgstr "Сноски"
 #: ../src/mdhtml.c:155
 msgid "not UTF-8 text"
 msgstr "не текст в UTF-8"
+
+#: ../src/filewatch.c:70
+msgid "The file was deleted or renamed by another program."
+msgstr "Файл удалён или переименован другой программой."
+
+#: ../src/filewatch.c:73
+msgid ""
+"The file was changed by another program. Reloading it loses your unsaved "
+"changes."
+msgstr ""
+"Файл изменён другой программой. Если перечитать его, несохранённые правки "
+"пропадут."
+
+#: ../src/filewatch.c:75
+msgid "The file was changed by another program."
+msgstr "Файл изменён другой программой."
+
+#: ../src/filewatch.c:145
+msgid "_Reload"
+msgstr "_Перечитать"
+
+#: ../src/filewatch.c:146
+msgid "_Ignore"
+msgstr "_Игнорировать"
 
 #: ../data/l3afpad.desktop.in.h:1
 msgid "L3afpad"
