@@ -41,6 +41,7 @@ static gboolean below;       /* Split Layout -> Preview Below, else on the right
 static gint split_permille = 500; /* the editor's share of the split, remembered */
 static gboolean place_divider;    /* split_permille is to be applied at the next allocation */
 static guint follow_id;
+static void mark_current(void);
 static guint update_id;
 
 /* ---- rendering state -------------------------------------------------------------------- */
@@ -915,7 +916,7 @@ static gboolean cb_tag_event(GtkTextTag *t, GObject *object, GdkEvent *event, Gt
 		return FALSE;
 	if (gtk_text_buffer_get_has_selection(pbuf))
 		return FALSE; /* the click ended a selection */
-	gtk_show_uri_on_window(GTK_WINDOW(pub->mw->window), href, GDK_CURRENT_TIME, NULL);
+	mdhtml_open_uri(href);
 	return TRUE;
 }
 
@@ -995,7 +996,7 @@ static void create_tags(void)
 	}
 	/* split view: the block at the editor's cursor; created last, it is over the others */
 	gtk_text_buffer_create_tag(pbuf, "current", "paragraph-background",
-		mc_colors == MC_COLORS_DARKFAR ? "#2a2a2a" : mc_colors ? "#1515c0" : dark ? "#3b3a28" : "#fff6c4", NULL);
+		mc_colors == MC_COLORS_DARKFAR ? "#444444" : mc_colors ? "#0050c8" : dark ? "#3b3a28" : "#fff6c4", NULL);
 }
 
 static void collect_tags(GtkTextTag *t, gpointer data)
@@ -1025,8 +1026,10 @@ void mdpreview_set_mc_colors(gint scheme)
 		gtk_text_tag_table_remove(gtk_text_buffer_get_tag_table(pbuf), l->data);
 	g_slist_free(tags);
 	create_tags();
-	if (shown)
+	if (shown) {
 		render();
+		mark_current();
+	}
 }
 
 /* A place in the source to show in the preview, the source line it is on, and its height in the
@@ -1076,7 +1079,6 @@ static void scroll_to_target(void)
 static guint resize_id;
 static gint64 shown_time;
 static void follow_editor(void);
-static void mark_current(void);
 
 /* Split view: the window is not painted between a new rendering and the preview's scroll to the
  * editor, which can only happen once GTK has laid the new text out; else it jumps for a frame. */

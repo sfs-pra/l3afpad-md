@@ -191,15 +191,20 @@ void on_md_export_html(void)
 	g_free(name);
 }
 
-/* $BROWSER (a command, may have arguments) if set, else the desktop's default for the URI. */
-static void open_uri(const gchar *uri)
+/* Opens a page or link: $BROWSER (a command, may have arguments) if set, else xdg-open, else
+ * GIO's default. xdg-open before GIO: for a .desktop file whose Exec line has no %u (as in
+ * "Exec=soft-add firefox"), GIO passes local files but drops web addresses, which opens an
+ * empty browser window; xdg-open appends the address in any case. */
+void mdhtml_open_uri(const gchar *uri)
 {
 	const gchar *browser = g_getenv("BROWSER");
+	gchar *xdg_open = g_find_program_in_path("xdg-open");
 	GError *error = NULL;
 	gchar **argv;
 	gint argc;
 
-	if (browser && *browser && g_shell_parse_argv(browser, &argc, &argv, NULL)) {
+	if ((browser && *browser && g_shell_parse_argv(browser, &argc, &argv, NULL))
+		|| (xdg_open && g_shell_parse_argv("xdg-open", &argc, &argv, NULL))) {
 		argv = g_renew(gchar *, argv, argc + 2);
 		argv[argc] = g_strdup(uri);
 		argv[argc + 1] = NULL;
@@ -207,6 +212,7 @@ static void open_uri(const gchar *uri)
 		g_strfreev(argv);
 	} else
 		gtk_show_uri_on_window(GTK_WINDOW(pub->mw->window), uri, GDK_CURRENT_TIME, &error);
+	g_free(xdg_open);
 	if (error) {
 		run_dialog_message(pub->mw->window, GTK_MESSAGE_ERROR, "%s", error->message);
 		g_error_free(error);
@@ -228,7 +234,7 @@ void on_md_open_browser(void)
 	md_dir = pub->fi->filename ? g_path_get_dirname(pub->fi->filename) : NULL;
 	if (write_html(path, md_dir)) {
 		uri = g_filename_to_uri(path, NULL, NULL);
-		open_uri(uri);
+		mdhtml_open_uri(uri);
 		g_free(uri);
 	}
 	g_free(md_dir);

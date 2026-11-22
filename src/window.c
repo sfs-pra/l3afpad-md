@@ -24,6 +24,34 @@ static void cb_scroll_event(GtkAdjustment *adj, GtkWidget *view)
 	gtk_text_view_place_cursor_onscreen(GTK_TEXT_VIEW(view));
 }
 */
+/* Options -> Auto save on lost focus: only when no window of l3afpad is active any more, so not
+ * when the focus goes to its own dialogs ("Save changes?" when closing, for one) or moves between
+ * the editor, the preview and the outline. */
+static gboolean cb_focus_save(gpointer data)
+{
+	GList *windows = gtk_window_list_toplevels();
+	gboolean ours = FALSE;
+
+	(void)data;
+	for (GList *l = windows; l; l = l->next)
+		ours |= gtk_window_is_active(l->data);
+	g_list_free(windows);
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	if (!ours && pub->fi->filename && gtk_text_buffer_get_modified(pub->mw->buffer)
+		&& gtk_toggle_action_get_active(GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/SaveOnFocus")))
+		&& g_file_test(pub->fi->filename, G_FILE_TEST_EXISTS))
+		on_file_save();
+	G_GNUC_END_IGNORE_DEPRECATIONS
+	return G_SOURCE_REMOVE;
+}
+
+static gboolean cb_window_focus_out(GtkWidget *window, GdkEventFocus *event)
+{
+	(void)window, (void)event;
+	g_timeout_add(200, cb_focus_save, NULL); /* the next window has its focus by then */
+	return FALSE;
+}
+
 MainWin *create_main_window(void)
 {
 	GtkWidget *vbox;
@@ -41,6 +69,7 @@ MainWin *create_main_window(void)
 		G_CALLBACK(on_file_quit), NULL);
 	g_signal_connect_after(G_OBJECT(mw->window), "delete-event",
 		G_CALLBACK(gtk_widget_hide_on_delete), NULL);
+	g_signal_connect(G_OBJECT(mw->window), "focus-out-event", G_CALLBACK(cb_window_focus_out), NULL);
 
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	gtk_container_add(GTK_CONTAINER(mw->window), vbox);
