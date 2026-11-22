@@ -182,6 +182,7 @@ gint file_open_real(GtkWidget *view, FileInfo *fi)
 	force_unblock_cb_modified_changed(view);
 	menu_sensitivity_from_modified_flag(FALSE);
 //	undo_unblock_signal(buffer);
+	filewatch_set(fi->filename);
 
 	return 0;
 }

@@ -128,6 +128,7 @@ gint on_file_save(void)
 	if (file_save_real(pub->mw->view, pub->fi))
 		return -1;
 
+	filewatch_set(pub->fi->filename); /* our own change */
 	recent_add_file(pub->fi->filename);
 	force_call_cb_modified_changed(pub->mw->view);
 	return 0;
@@ -146,6 +147,7 @@ gint on_file_save_as(void)
 
 	g_free(pub->fi);
 	pub->fi = fi;
+	filewatch_set(pub->fi->filename);
 	undo_clear_all(pub->mw->buffer);
 	recent_add_file(pub->fi->filename);
 	force_call_cb_modified_changed(pub->mw->view);
@@ -190,6 +192,7 @@ void on_file_close(void)
 {
 	if (!check_text_modification()) {
 		position_remember();
+		filewatch_set(NULL);
 		force_block_cb_modified_changed(pub->mw->view);
 		gtk_text_buffer_set_text(pub->mw->buffer, "", 0);
 		gtk_text_buffer_set_modified(pub->mw->buffer, FALSE);

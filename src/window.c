@@ -78,6 +78,7 @@ MainWin *create_main_window(void)
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	gtk_box_pack_start(GTK_BOX(vbox), gtk_ui_manager_get_widget(mw->menubar, "/M"), FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(vbox), gtk_ui_manager_get_widget(mw->menubar, "/MdToolbar"), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(vbox), filewatch_create(), FALSE, FALSE, 0); /* "changed by another program" */
 	G_GNUC_END_IGNORE_DEPRECATIONS
 
 	sw = gtk_scrolled_window_new(NULL, NULL);

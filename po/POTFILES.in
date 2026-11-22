@@ -11,4 +11,5 @@ src/dialog.c
 src/mdtools.c
 src/mdpreview.c
 src/mdhtml.c
+src/filewatch.c
 data/l3afpad.desktop.in

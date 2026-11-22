@@ -403,6 +403,7 @@ GtkUIManager *create_menu_bar(GtkWidget *window)
 			g_free(tip);
 			g_strfreev(parts);
 		}
+		gtk_widget_set_no_show_all(gtk_ui_manager_get_widget(ifactory, "/M/Format"), TRUE); /* hidden by its action */
 		gtk_widget_hide(GTK_WIDGET(bar)); /* shown for Markdown files */
 		gtk_widget_set_no_show_all(GTK_WIDGET(bar), TRUE);
 	}
