@@ -27,7 +27,7 @@ static void cb_scroll_event(GtkAdjustment *adj, GtkWidget *view)
 MainWin *create_main_window(void)
 {
 	GtkWidget *vbox;
-	GtkWidget *sw, *paned;
+	GtkWidget *sw, *paned, *hbox;
 
 	MainWin *mw = g_malloc(sizeof(MainWin));
 
@@ -62,7 +62,10 @@ MainWin *create_main_window(void)
 	 * Split View) */
 	paned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
 	gtk_paned_pack1(GTK_PANED(paned), sw, TRUE, FALSE);
-	gtk_box_pack_start(GTK_BOX(vbox), paned, TRUE, TRUE, 0);
+	hbox = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0); /* Format -> Outline on the left */
+	gtk_box_pack_start(GTK_BOX(hbox), mdtools_outline_create(), FALSE, FALSE, 0);
+	gtk_box_pack_start(GTK_BOX(hbox), paned, TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(vbox), hbox, TRUE, TRUE, 0);
 
 	mw->view = create_text_view();
 	gtk_widget_set_margin_end(mw->view, 12);

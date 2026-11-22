@@ -26,6 +26,7 @@
 
 #include <string.h>
 #include <stdlib.h>
+#include <glib/gstdio.h>
 #include "l3afpad.h"
 #include "md4c/md4c.h"
 #include "highlight/highlight.h"
@@ -65,6 +66,8 @@ typedef struct {
 	gchar *dir;              /* directory of the file, for relative links */
 	const gchar *source;     /* the whole document: text pointers from md4c point into it */
 	gsize source_len;
+	guint images;            /* per open image, innermost in bit 0: shown as a picture */
+	gint hide_text;          /* inside pictures: their alt text is not shown */
 } Render;
 
 /* Where pieces of the source ended up in the preview, to open the preview at the cursor. */
@@ -86,6 +89,8 @@ static void insert(Render *r, const gchar *text, gssize len)
 	GtkTextIter end, start;
 	gint offset;
 
+	if (r->hide_text)
+		return;
 	if (r->in_table) {
 		g_string_append_len(r->cell, text, len);
 		return;
@@ -97,6 +102,21 @@ static void insert(Render *r, const gchar *text, gssize len)
 	gtk_text_buffer_get_end_iter(pbuf, &end);
 	offset = gtk_text_iter_get_offset(&end);
 	gtk_text_buffer_insert(pbuf, &end, text, len);
+	gtk_text_buffer_get_iter_at_offset(pbuf, &start, offset);
+	gtk_text_buffer_get_end_iter(pbuf, &end);
+	for (GSList *l = r->tags; l; l = l->next)
+		gtk_text_buffer_apply_tag(pbuf, l->data, &start, &end);
+}
+
+/* A picture at the end, with the current tags (a link: clicking it opens the image). */
+static void insert_pixbuf(Render *r, GdkPixbuf *image)
+{
+	GtkTextIter end, start;
+	gint offset;
+
+	gtk_text_buffer_get_end_iter(pbuf, &end);
+	offset = gtk_text_iter_get_offset(&end);
+	gtk_text_buffer_insert_pixbuf(pbuf, &end, image);
 	gtk_text_buffer_get_iter_at_offset(pbuf, &start, offset);
 	gtk_text_buffer_get_end_iter(pbuf, &end);
 	for (GSList *l = r->tags; l; l = l->next)
@@ -172,10 +192,19 @@ static void rule_line(GString *out, const gint *widths, gint cols, const gchar *
 	g_string_append_c(out, '\n');
 }
 
-/* How many monospace characters fit across the preview (the editor's width before it is shown). */
-static gint preview_columns(void)
+/* The preview's width in pixels (the editor's before it is shown); tables and pictures fitted
+ * to it are redone when it changes. */
+static gint preview_width(void)
 {
 	GtkWidget *w = gtk_widget_get_allocated_width(preview_view) > 1 ? preview_view : pub->mw->view;
+
+	rendered_width = gtk_widget_get_allocated_width(w);
+	return rendered_width;
+}
+
+/* How many monospace characters fit across the preview. */
+static gint preview_columns(void)
+{
 	PangoContext *ctx = gtk_widget_get_pango_context(preview_view);
 	PangoFontDescription *font = pango_font_description_copy(pango_context_get_font_description(ctx));
 	PangoLayout *layout = pango_layout_new(ctx);
@@ -187,9 +216,58 @@ static gint preview_columns(void)
 	pango_layout_get_pixel_size(layout, &px, NULL);
 	g_object_unref(layout);
 	pango_font_description_free(font);
-	rendered_width = gtk_widget_get_allocated_width(w);
-	width = rendered_width - 32 - 24; /* view margins, a little room for list indents */
+	width = preview_width() - 32 - 24; /* view margins, a little room for list indents */
 	return MAX(20, width * 10 / MAX(px, 1));
+}
+
+/* A local image for the preview, no wider than the preview and no taller than 600 pixels (never
+ * enlarged); NULL for remote or unreadable images. Kept while the file and the width stay. */
+static GdkPixbuf *load_image(Render *r, const gchar *src)
+{
+	static GHashTable *cache;
+	gchar *path = NULL, *key;
+	GdkPixbuf *image;
+	GStatBuf st;
+	gint w, h, max_w = preview_width() - 32 - 48;
+
+	if (g_str_has_prefix(src, "file://"))
+		path = g_filename_from_uri(src, NULL, NULL);
+	else if (!strstr(src, "://") && !g_str_has_prefix(src, "data:"))
+		path = g_path_is_absolute(src) || !r->dir ? g_strdup(src) : g_build_filename(r->dir, src, NULL);
+	if (path && g_stat(path, &st) != 0) { /* "my%20pic.png" */
+		gchar *plain = g_uri_unescape_string(path, NULL);
+		g_free(path);
+		path = plain;
+	}
+	if (!path || g_stat(path, &st) != 0 || !gdk_pixbuf_get_file_info(path, &w, &h) || w <= 0 || h <= 0) {
+		g_free(path);
+		return NULL;
+	}
+	if (!cache)
+		cache = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_object_unref);
+	key = g_strdup_printf("%s\n%d\n%ld", path, max_w, (long)st.st_mtime);
+	if ((image = g_hash_table_lookup(cache, key))) {
+		g_free(key);
+		g_free(path);
+		return g_object_ref(image);
+	}
+	if (w > max_w) {
+		h = MAX(1, h * max_w / w);
+		w = MAX(1, max_w);
+	}
+	if (h > 600) {
+		w = MAX(1, w * 600 / h);
+		h = 600;
+	}
+	image = gdk_pixbuf_new_from_file_at_scale(path, w, h, TRUE, NULL);
+	if (image) {
+		if (g_hash_table_size(cache) > 64)
+			g_hash_table_remove_all(cache); /* shortcut: no LRU, the cache only saves reloading on edits */
+		g_hash_table_insert(cache, key, g_object_ref(image));
+	} else
+		g_free(key);
+	g_free(path);
+	return image;
 }
 
 /* A cell's text in lines of at most `width` columns, broken at spaces (long words are cut). */
@@ -579,11 +657,21 @@ static int enter_span(MD_SPANTYPE type, void *detail, void *data)
 		push(r, tag("link"));
 		push(r, link_tag(r, &((MD_SPAN_A_DETAIL *)detail)->href));
 		break;
-	case MD_SPAN_IMG:
+	case MD_SPAN_IMG: {
+		gchar *src = attr(&((MD_SPAN_IMG_DETAIL *)detail)->src);
+		GdkPixbuf *image = r->in_table || r->hide_text ? NULL : load_image(r, src);
 		push(r, tag("link"));
 		push(r, link_tag(r, &((MD_SPAN_IMG_DETAIL *)detail)->src));
-		insert(r, "🖼 ", -1);
+		r->images = r->images << 1 | (image != NULL);
+		if (image) {
+			insert_pixbuf(r, image);
+			r->hide_text++; /* the alt text */
+			g_object_unref(image);
+		} else
+			insert(r, "🖼 ", -1); /* remote or missing: a link with the alt text */
+		g_free(src);
 		break;
+	}
 	case MD_SPAN_FOOTNOTE_REF: {
 		gchar *ref = g_strdup_printf("[%u]", ((MD_SPAN_FOOTNOTE_REF_DETAIL *)detail)->id);
 		insert_tagged(r, ref, tag("sup"));
@@ -614,8 +702,12 @@ static int leave_span(MD_SPANTYPE type, void *detail, void *data)
 	case MD_SPAN_SUPERSCRIPT: pop(r, tag("sup")); break;
 	case MD_SPAN_SUBSCRIPT: pop(r, tag("sub")); break;
 	case MD_SPAN_WIKILINK: pop(r, tag("link")); break;
-	case MD_SPAN_A:
 	case MD_SPAN_IMG:
+		if (r->images & 1)
+			r->hide_text--;
+		r->images >>= 1;
+		/* fall through */
+	case MD_SPAN_A:
 		r->tags = g_slist_delete_link(r->tags, r->tags); /* the link's own tag */
 		pop(r, tag("link"));
 		break;

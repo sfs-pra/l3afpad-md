@@ -45,6 +45,7 @@ typedef struct {
 	gint mccolors;                   /* 0 off, 1 mc default skin, 2 darkfar */
 	gboolean mdsplit, mdsplitbelow;  /* Format -> Split View, Split Layout */
 	gint mdsplitpos;                 /* the editor's share of the split, in thousandths */
+	gboolean mdoutline;              /* Format -> Outline */
 } Conf;
 
 static void load_config_file(Conf *conf)
@@ -99,6 +100,8 @@ static void load_config_file(Conf *conf)
 				conf->mdsplitbelow = atoi(buf);
 			if (fgets(buf, sizeof(buf), fp))
 				conf->mdsplitpos = atoi(buf);
+			if (fgets(buf, sizeof(buf), fp))
+				conf->mdoutline = atoi(buf);
 		}
 		g_strfreev(num);
 	}
@@ -114,7 +117,7 @@ void save_config_file(void)
 	gchar *fontname;
 	gboolean wordwrap, linenumbers, autoindent, autosave, autosavesamedir, focussave, syntaxhighlight;
 	gint mccolors;
-	gboolean mdsplit, mdsplitbelow;
+	gboolean mdsplit, mdsplitbelow, mdoutline;
 
 	gtk_window_get_size(GTK_WINDOW(pub->mw->window), &width, &height);
 	{
@@ -143,6 +146,8 @@ void save_config_file(void)
 			"/M/Options/SaveOnFocus")));
 	mdsplit = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplit")));
+	mdoutline = gtk_toggle_action_get_active(
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdOutline")));
 	mdsplitbelow = gtk_radio_action_get_current_value(
 		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplitLayout/MdSplitRight")));
 	tabwidth = get_current_tab_width();
@@ -187,6 +192,7 @@ void save_config_file(void)
 	fprintf(fp, "%d\n", mdsplit);
 	fprintf(fp, "%d\n", mdsplitbelow);
 	fprintf(fp, "%d\n", mdpreview_get_split_position());
+	fprintf(fp, "%d\n", mdoutline);
 	fclose(fp);
 
 	g_free(fontname);
@@ -322,6 +328,7 @@ gint main(gint argc, gchar **argv)
 	conf->mdsplit = FALSE;
 	conf->mdsplitbelow = FALSE;
 	conf->mdsplitpos = 500;
+	conf->mdoutline = FALSE;
 
 	load_config_file(conf);
 
@@ -350,6 +357,9 @@ gint main(gint argc, gchar **argv)
 	gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(
 		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdSplit")),
 		conf->mdsplit);
+	gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdOutline")),
+		conf->mdoutline);
 	indent_set_default_tab_width(conf->tabwidth);
 	indent_refresh_tab_width(pub->mw->view);
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(

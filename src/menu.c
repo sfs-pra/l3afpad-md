@@ -118,6 +118,7 @@ static GtkToggleActionEntry markdown_toggles[] =
 {
 	{ "MdPreview", "document-print-preview", N_("_Preview"), "<shift><control>M", NULL, G_CALLBACK(on_md_preview), FALSE },
 	{ "MdSplit", "view-dual", N_("Split _View"), "<shift><control>D", NULL, G_CALLBACK(on_md_split), FALSE },
+	{ "MdOutline", "sidebar-show", N_("O_utline"), "<shift><control>O", NULL, G_CALLBACK(on_md_outline), FALSE },
 };
 
 /* Format -> Split Layout: the value is "preview below" */
@@ -180,6 +181,7 @@ static const gchar *ui_info =
 "    <menu action='Format'>"
 "      <menuitem action='MdPreview'/>"
 "      <menuitem action='MdSplit'/>"
+"      <menuitem action='MdOutline'/>"
 "      <menu action='MdSplitLayout'>"
 "        <menuitem action='MdSplitRight'/>"
 "        <menuitem action='MdSplitBelow'/>"
@@ -236,6 +238,7 @@ static const gchar *ui_info =
 "    </menu>"
 "  </menubar>"
 "  <toolbar name='MdToolbar'>"
+"    <toolitem action='MdOutline'/>"
 "    <toolitem action='MdPreview'/>"
 "    <toolitem action='MdSplit'/>"
 "    <toolitem action='MdBrowser'/>"

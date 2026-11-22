@@ -250,8 +250,48 @@ void on_md_link(void)
 	g_free(sel);
 }
 
-/* An image file chosen in a dialog, relative to the document's directory when it is inside it;
- * NULL when cancelled. */
+/* `path` relative to the document's directory when it is inside it, else as it is. */
+static gchar *document_relative(const gchar *path)
+{
+	gchar *dir = pub->fi->filename ? g_path_get_dirname(pub->fi->filename) : NULL, *rel = NULL;
+
+	if (dir) {
+		GFile *base = g_file_new_for_path(dir), *file = g_file_new_for_path(path);
+		rel = g_file_get_relative_path(base, file);
+		g_object_unref(file);
+		g_object_unref(base);
+		g_free(dir);
+	}
+	return rel ? rel : g_strdup(path);
+}
+
+/* "photo one.png" -> "photo one" */
+static gchar *name_stem(const gchar *path)
+{
+	gchar *name = g_path_get_basename(path), *dot = strrchr(name, '.');
+
+	if (dot && dot != name)
+		*dot = '\0';
+	return name;
+}
+
+/* ![alt](src); <...> keeps spaces and parentheses in a path. */
+static gchar *image_markdown(const gchar *alt, const gchar *src)
+{
+	return g_strdup_printf(strpbrk(src, " ()") ? "![%s](<%s>)" : "![%s](%s)", alt, src);
+}
+
+/* Replaces [a, b) with the image and selects its alt text for retyping. */
+static void insert_image(gint a, gint b, const gchar *alt, const gchar *src)
+{
+	gchar *text = image_markdown(alt, src);
+
+	replace_range(a, b, text);
+	select_range(a + 2, a + 2 + g_utf8_strlen(alt, -1));
+	g_free(text);
+}
+
+/* An image file chosen in a dialog, relative to the document; NULL when cancelled. */
 static gchar *choose_image(void)
 {
 	GtkWidget *dialog = gtk_file_chooser_dialog_new(_("Insert Image"), GTK_WINDOW(pub->mw->window),
@@ -266,14 +306,9 @@ static gchar *choose_image(void)
 	if (dir)
 		gtk_file_chooser_set_current_folder(GTK_FILE_CHOOSER(dialog), dir);
 	if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) {
-		GFile *file = gtk_file_chooser_get_file(GTK_FILE_CHOOSER(dialog));
-		GFile *base = dir ? g_file_new_for_path(dir) : NULL;
-		path = base ? g_file_get_relative_path(base, file) : NULL;
-		if (!path)
-			path = g_file_get_path(file);
-		if (base)
-			g_object_unref(base);
-		g_object_unref(file);
+		gchar *chosen = gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+		path = document_relative(chosen);
+		g_free(chosen);
 	}
 	gtk_widget_destroy(dialog);
 	g_free(dir);
@@ -286,7 +321,7 @@ void on_md_image(void)
 {
 	GtkTextIter s, e;
 	gint a, b;
-	gchar *sel, *src, *alt, *text;
+	gchar *sel, *src, *alt;
 
 	gtk_text_buffer_get_selection_bounds(BUFFER, &s, &e);
 	a = gtk_text_iter_get_offset(&s);
@@ -295,23 +330,108 @@ void on_md_image(void)
 	if (strstr(sel, "://")) {
 		src = g_strdup(sel);
 		alt = g_strdup(_("image"));
-	} else if ((src = choose_image())) {
-		gchar *dot;
-		alt = *sel ? g_strdup(sel) : g_path_get_basename(src);
-		if (!*sel && (dot = strrchr(alt, '.')) && dot != alt)
-			*dot = '\0';
-	} else {
+	} else if ((src = choose_image()))
+		alt = *sel ? g_strdup(sel) : name_stem(src);
+	else {
 		g_free(sel);
 		return;
 	}
-	/* <...> keeps spaces and parentheses in a path */
-	text = g_strdup_printf(strpbrk(src, " ()") ? "![%s](<%s>)" : "![%s](%s)", alt, src);
-	replace_range(a, b, text);
-	select_range(a + 2, a + 2 + g_utf8_strlen(alt, -1));
-	g_free(text);
+	insert_image(a, b, alt, src);
 	g_free(alt);
 	g_free(src);
 	g_free(sel);
+}
+
+/* Ctrl+V with an image (a screenshot) on the clipboard: saved as images/<document>-N.png next
+ * to the document and inserted. Text on the clipboard is pasted as usual. */
+static void cb_paste(GtkTextView *view)
+{
+	GtkClipboard *clipboard = gtk_widget_get_clipboard(GTK_WIDGET(view), GDK_SELECTION_CLIPBOARD);
+	GdkPixbuf *image;
+	GtkTextIter s, e;
+	GError *error = NULL;
+	gchar *dir, *stem, *path = NULL, *rel;
+
+	if (!active || gtk_clipboard_wait_is_text_available(clipboard) || !gtk_clipboard_wait_is_image_available(clipboard))
+		return;
+	g_signal_stop_emission_by_name(view, "paste-clipboard");
+	if (!pub->fi->filename) {
+		run_dialog_message(pub->mw->window, GTK_MESSAGE_INFO, "%s",
+			_("Save the document first: a pasted image is saved next to it."));
+		return;
+	}
+	if (!(image = gtk_clipboard_wait_for_image(clipboard)))
+		return;
+	path = g_path_get_dirname(pub->fi->filename);
+	dir = g_build_filename(path, "images", NULL);
+	g_clear_pointer(&path, g_free);
+	stem = name_stem(pub->fi->filename);
+	g_mkdir_with_parents(dir, 0755);
+	for (gint n = 1; !path || g_file_test(path, G_FILE_TEST_EXISTS); n++) {
+		gchar *name = g_strdup_printf("%s-%d.png", stem, n);
+		g_free(path);
+		path = g_build_filename(dir, name, NULL);
+		g_free(name);
+	}
+	if (gdk_pixbuf_save(image, path, "png", &error, NULL)) {
+		rel = document_relative(path);
+		gtk_text_buffer_get_selection_bounds(BUFFER, &s, &e);
+		insert_image(gtk_text_iter_get_offset(&s), gtk_text_iter_get_offset(&e), "", rel);
+		g_free(rel);
+	} else {
+		run_dialog_message(pub->mw->window, GTK_MESSAGE_ERROR, "%s", error->message);
+		g_error_free(error);
+	}
+	g_free(path);
+	g_free(stem);
+	g_free(dir);
+	g_object_unref(image);
+}
+
+static gboolean is_image(const gchar *path)
+{
+	gchar *type = g_content_type_guess(path, NULL, 0, NULL);
+	gboolean image = g_str_has_prefix(type, "image/");
+
+	g_free(type);
+	return image;
+}
+
+/* Image files dropped on a Markdown document are inserted where they are dropped (x, y in the
+ * view's widget coordinates), one per line. FALSE when not all of them are local images: the
+ * files are then opened as before. */
+gboolean mdtools_drop_files(gchar **uris, gint x, gint y)
+{
+	GString *out = g_string_new(NULL);
+	GtkTextIter iter;
+	gint bx, by;
+	gboolean all = active && uris[0];
+
+	for (gchar **u = uris; all && *u; u++) {
+		gchar *path = g_filename_from_uri(*u, NULL, NULL), *rel, *alt, *md;
+		if (!(all = path && is_image(path))) {
+			g_free(path);
+			break;
+		}
+		rel = document_relative(path);
+		alt = name_stem(path);
+		md = image_markdown(alt, rel);
+		g_string_append_printf(out, "%s%s", out->len ? "\n" : "", md);
+		g_free(md);
+		g_free(alt);
+		g_free(rel);
+		g_free(path);
+	}
+	if (all) {
+		gint at;
+		gtk_text_view_window_to_buffer_coords(GTK_TEXT_VIEW(pub->mw->view), GTK_TEXT_WINDOW_WIDGET, x, y, &bx, &by);
+		gtk_text_view_get_iter_at_location(GTK_TEXT_VIEW(pub->mw->view), &iter, bx, by);
+		at = gtk_text_iter_get_offset(&iter);
+		replace_range(at, at, out->str);
+		select_range(at + (gint)g_utf8_strlen(out->str, -1), at + (gint)g_utf8_strlen(out->str, -1));
+	}
+	g_string_free(out, TRUE);
+	return all;
 }
 
 /* ---- line formatting --------------------------------------------------------------------- */
@@ -780,19 +900,15 @@ static void cb_heading_activated(GtkTreeView *tree, GtkTreePath *path, GtkTreeVi
 	gtk_dialog_response(GTK_DIALOG(dialog), GTK_RESPONSE_OK);
 }
 
-/* A list of the headings (outside code blocks); the chosen one goes to the top of the view. */
-void on_md_goto_heading(void)
+/* The headings (outside code blocks) as rows of title (indented by level) and line; `current`
+ * gets the last one at or above `cursor_line`. Returns whether there is one. */
+static gboolean list_headings(GtkListStore *store, gint cursor_line, GtkTreeIter *current)
 {
-	GtkListStore *store = gtk_list_store_new(2, G_TYPE_STRING, G_TYPE_INT);
-	GtkWidget *dialog, *sw, *tree;
-	GtkTreeIter row, current;
-	GtkTextIter iter;
-	gint lines = gtk_text_buffer_get_line_count(BUFFER), cursor, line, chosen = -1;
-	gboolean fence = FALSE, have_current = FALSE;
+	gint lines = gtk_text_buffer_get_line_count(BUFFER);
+	gboolean fence = FALSE, found = FALSE;
+	GtkTreeIter row;
 
-	gtk_text_buffer_get_iter_at_mark(BUFFER, &iter, gtk_text_buffer_get_insert(BUFFER));
-	cursor = gtk_text_iter_get_line(&iter);
-	for (line = 0; line < lines; line++) {
+	for (gint line = 0; line < lines; line++) {
 		gchar *t = line_text(line), *s = t + strspn(t, " ");
 		gint level = strspn(s, "#");
 		if (g_str_has_prefix(s, "```") || g_str_has_prefix(s, "~~~"))
@@ -801,14 +917,44 @@ void on_md_goto_heading(void)
 			gchar *title = g_strdup_printf("%*s%s", (level - 1) * 4, "", g_strstrip(s + level));
 			gtk_list_store_append(store, &row);
 			gtk_list_store_set(store, &row, 0, title, 1, line, -1);
-			if (line <= cursor) {
-				current = row;
-				have_current = TRUE;
+			if (line <= cursor_line) {
+				*current = row;
+				found = TRUE;
 			}
 			g_free(title);
 		}
 		g_free(t);
 	}
+	return found;
+}
+
+static gint cursor_line(void)
+{
+	GtkTextIter iter;
+
+	gtk_text_buffer_get_iter_at_mark(BUFFER, &iter, gtk_text_buffer_get_insert(BUFFER));
+	return gtk_text_iter_get_line(&iter);
+}
+
+/* The heading on `line` at the top of the editor, and of the preview when it is shown. */
+static void go_to_line(gint line)
+{
+	GtkTextIter iter;
+
+	gtk_text_buffer_get_iter_at_line(BUFFER, &iter, line);
+	gtk_text_buffer_place_cursor(BUFFER, &iter);
+	gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(pub->mw->view), &iter, 0, TRUE, 0, 0);
+	mdpreview_show_cursor();
+}
+
+/* A list of the headings; the chosen one goes to the top of the view. */
+void on_md_goto_heading(void)
+{
+	GtkListStore *store = gtk_list_store_new(2, G_TYPE_STRING, G_TYPE_INT);
+	GtkWidget *dialog, *sw, *tree;
+	GtkTreeIter row, current;
+	gint chosen = -1;
+	gboolean have_current = list_headings(store, cursor_line(), &current);
 
 	dialog = gtk_dialog_new_with_buttons(_("Go to Heading"), GTK_WINDOW(pub->mw->window),
 		GTK_DIALOG_DESTROY_WITH_PARENT | GTK_DIALOG_MODAL,
@@ -837,12 +983,122 @@ void on_md_goto_heading(void)
 	}
 	gtk_widget_destroy(dialog);
 	g_object_unref(store);
-	if (chosen >= 0) {
-		gtk_text_buffer_get_iter_at_line(BUFFER, &iter, chosen);
-		gtk_text_buffer_place_cursor(BUFFER, &iter);
-		gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(pub->mw->view), &iter, 0, TRUE, 0, 0);
-		mdpreview_show_cursor();
+	if (chosen >= 0)
+		go_to_line(chosen);
+}
+
+/* ---- outline ----------------------------------------------------------------------------- */
+
+static GtkWidget *outline_sw, *outline_tree;
+static GtkListStore *outline_store;
+static gboolean outline_on; /* Format -> Outline */
+static guint outline_id;
+
+/* Selects the heading the cursor is under, without moving anything. */
+static void outline_follow_cursor(void)
+{
+	GtkTreeIter row, current;
+	gint line = cursor_line(), heading;
+	gboolean found = FALSE;
+	GtkTreeSelection *selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(outline_tree));
+
+	for (gboolean ok = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(outline_store), &row); ok;
+		ok = gtk_tree_model_iter_next(GTK_TREE_MODEL(outline_store), &row)) {
+		gtk_tree_model_get(GTK_TREE_MODEL(outline_store), &row, 1, &heading, -1);
+		if (heading > line)
+			break;
+		current = row;
+		found = TRUE;
 	}
+	if (found) {
+		GtkTreePath *path = gtk_tree_model_get_path(GTK_TREE_MODEL(outline_store), &current);
+		gtk_tree_selection_select_iter(selection, &current);
+		gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(outline_tree), path, NULL, FALSE, 0, 0);
+		gtk_tree_path_free(path);
+	} else
+		gtk_tree_selection_unselect_all(selection);
+}
+
+static gboolean cb_outline_refresh(gpointer data)
+{
+	GtkTreeIter current;
+
+	(void)data;
+	outline_id = 0;
+	if (!gtk_widget_get_visible(outline_sw))
+		return G_SOURCE_REMOVE;
+	gtk_list_store_clear(outline_store);
+	list_headings(outline_store, -1, &current);
+	outline_follow_cursor();
+	return G_SOURCE_REMOVE;
+}
+
+static void cb_outline_changed(GtkTextBuffer *buffer)
+{
+	(void)buffer;
+	if (gtk_widget_get_visible(outline_sw)) {
+		if (outline_id)
+			g_source_remove(outline_id);
+		outline_id = g_timeout_add(400, cb_outline_refresh, NULL);
+	}
+}
+
+static void cb_outline_mark_set(GtkTextBuffer *buffer, GtkTextIter *iter, GtkTextMark *mark)
+{
+	(void)iter;
+	if (mark == gtk_text_buffer_get_insert(buffer) && gtk_widget_get_visible(outline_sw) && !outline_id)
+		outline_follow_cursor();
+}
+
+/* A click on a heading goes there, like Go to Heading. */
+static void cb_outline_activated(GtkTreeView *tree, GtkTreePath *path)
+{
+	GtkTreeIter row;
+	gint line;
+
+	if (gtk_tree_model_get_iter(gtk_tree_view_get_model(tree), &row, path)) {
+		gtk_tree_model_get(gtk_tree_view_get_model(tree), &row, 1, &line, -1);
+		go_to_line(line);
+		if (gtk_widget_get_visible(gtk_widget_get_parent(pub->mw->view)))
+			gtk_widget_grab_focus(pub->mw->view);
+	}
+}
+
+static void outline_update(void)
+{
+	gtk_widget_set_visible(outline_sw, active && outline_on);
+	if (active && outline_on)
+		cb_outline_refresh(NULL);
+}
+
+/* The hidden side panel listing the headings of a Markdown document. */
+GtkWidget *mdtools_outline_create(void)
+{
+	outline_store = gtk_list_store_new(2, G_TYPE_STRING, G_TYPE_INT);
+	outline_tree = gtk_tree_view_new_with_model(GTK_TREE_MODEL(outline_store));
+	gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(outline_tree), FALSE);
+	gtk_tree_view_set_activate_on_single_click(GTK_TREE_VIEW(outline_tree), TRUE);
+	gtk_tree_view_set_tooltip_column(GTK_TREE_VIEW(outline_tree), 0);
+	gtk_tree_view_append_column(GTK_TREE_VIEW(outline_tree), gtk_tree_view_column_new_with_attributes(NULL,
+		g_object_new(GTK_TYPE_CELL_RENDERER_TEXT, "ellipsize", PANGO_ELLIPSIZE_END, NULL), "text", 0, NULL));
+	g_signal_connect(G_OBJECT(outline_tree), "row-activated", G_CALLBACK(cb_outline_activated), NULL);
+	outline_sw = gtk_scrolled_window_new(NULL, NULL);
+	gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(outline_sw), GTK_POLICY_NEVER, GTK_POLICY_AUTOMATIC);
+	gtk_scrolled_window_set_shadow_type(GTK_SCROLLED_WINDOW(outline_sw), GTK_SHADOW_IN);
+	gtk_widget_set_size_request(outline_sw, 180, -1);
+	gtk_container_add(GTK_CONTAINER(outline_sw), outline_tree);
+	gtk_widget_show(outline_tree);
+	gtk_widget_set_no_show_all(outline_sw, TRUE);
+	return outline_sw;
+}
+
+void on_md_outline(void)
+{
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	outline_on = gtk_toggle_action_get_active(
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Format/MdOutline")));
+	G_GNUC_END_IGNORE_DEPRECATIONS
+	outline_update();
 }
 
 /* ---- state ------------------------------------------------------------------------------- */
@@ -850,11 +1106,21 @@ void on_md_goto_heading(void)
 /* Enables the Format menu (and its shortcuts) for Markdown files only. */
 void mdtools_set_filename(const gchar *filename)
 {
+	static gboolean connected;
 	gboolean markdown = filename && hl_lang_from_filename(filename) == HL_LANG_MARKDOWN;
 
-	if (markdown == active)
+	if (!connected) {
+		g_signal_connect(G_OBJECT(pub->mw->view), "paste-clipboard", G_CALLBACK(cb_paste), NULL);
+		g_signal_connect(G_OBJECT(BUFFER), "changed", G_CALLBACK(cb_outline_changed), NULL);
+		g_signal_connect(G_OBJECT(BUFFER), "mark-set", G_CALLBACK(cb_outline_mark_set), NULL);
+		connected = TRUE;
+	}
+	if (markdown == active) {
+		outline_update(); /* another Markdown file */
 		return;
+	}
 	active = markdown;
 	menu_set_markdown_sensitive(active);
 	mdpreview_set_active(active);
+	outline_update();
 }

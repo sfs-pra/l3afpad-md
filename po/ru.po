@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: l3afpad 1.0.2\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-11-22 03:25+0000\n"
+"POT-Creation-Date: 2026-11-22 03:46+0000\n"
 "PO-Revision-Date: 2026-11-21 18:30+0300\n"
 "Last-Translator: sfslinux <sfslinux@gmail.com>\n"
 "Language-Team: RUSSIAN <ru@li.org>\n"
@@ -218,7 +218,7 @@ msgstr "За_головок"
 
 #: ../src/menu.c:91
 msgid "Split La_yout"
-msgstr "Расп_оложение панелей"
+msgstr "Р_асположение панелей"
 
 #: ../src/menu.c:92
 msgid "Heading _1"
@@ -282,7 +282,7 @@ msgstr "К _заголовку..."
 
 #: ../src/menu.c:107
 msgid "Open in Bro_wser"
-msgstr "Открыть в бр_аузере"
+msgstr "Открыть в бра_узере"
 
 #: ../src/menu.c:108
 msgid "_Export to HTML..."
@@ -296,11 +296,15 @@ msgstr "_Просмотр"
 msgid "Split _View"
 msgstr "Р_едактор и просмотр"
 
-#: ../src/menu.c:126
+#: ../src/menu.c:121
+msgid "O_utline"
+msgstr "_Оглавление"
+
+#: ../src/menu.c:127
 msgid "Preview on the _Right"
 msgstr "Просмотр _справа"
 
-#: ../src/menu.c:127
+#: ../src/menu.c:128
 msgid "Preview _Below"
 msgstr "Просмотр с_низу"
 
@@ -317,8 +321,8 @@ msgid "Auto Save Chars"
 msgstr "Автосохранение по изменениям"
 
 #: ../src/callback.c:343 ../src/callback.c:390 ../src/selector.c:156
-#: ../src/dialog.c:42 ../src/mdtools.c:258 ../src/mdtools.c:637
-#: ../src/mdtools.c:815
+#: ../src/dialog.c:42 ../src/mdtools.c:298 ../src/mdtools.c:757
+#: ../src/mdtools.c:961
 msgid "_OK"
 msgstr "_OK"
 
@@ -357,7 +361,7 @@ msgid "Other Codeset"
 msgstr "Другая кодировка"
 
 #: ../src/selector.c:155 ../src/selector.c:302 ../src/dialog.c:68
-#: ../src/mdtools.c:258 ../src/mdtools.c:637 ../src/mdtools.c:815
+#: ../src/mdtools.c:298 ../src/mdtools.c:757 ../src/mdtools.c:961
 #: ../src/mdhtml.c:172
 msgid "_Cancel"
 msgstr "_Отмена"
@@ -489,40 +493,44 @@ msgstr "_Да"
 msgid "text"
 msgstr "текст"
 
-#: ../src/mdtools.c:257
+#: ../src/mdtools.c:297
 msgid "Insert Image"
 msgstr "Вставка картинки"
 
-#: ../src/mdtools.c:262
+#: ../src/mdtools.c:302
 msgid "Images"
 msgstr "Изображения"
 
-#: ../src/mdtools.c:297
+#: ../src/mdtools.c:332
 msgid "image"
 msgstr "картинка"
 
-#: ../src/mdtools.c:635
+#: ../src/mdtools.c:360
+msgid "Save the document first: a pasted image is saved next to it."
+msgstr "Сначала сохраните документ: вставленная картинка сохраняется рядом с ним."
+
+#: ../src/mdtools.c:755
 msgid "Insert Table"
 msgstr "Вставка таблицы"
 
-#: ../src/mdtools.c:649
+#: ../src/mdtools.c:769
 msgid "_Columns:"
 msgstr "_Столбцов:"
 
-#: ../src/mdtools.c:653
+#: ../src/mdtools.c:773
 msgid "_Rows:"
 msgstr "С_трок:"
 
-#: ../src/mdtools.c:671 ../src/mdtools.c:698
+#: ../src/mdtools.c:791 ../src/mdtools.c:818
 #, c-format
 msgid "Column %d"
 msgstr "Столбец %d"
 
-#: ../src/mdtools.c:813
+#: ../src/mdtools.c:959
 msgid "Go to Heading"
 msgstr "Переход к заголовку"
 
-#: ../src/mdpreview.c:451
+#: ../src/mdpreview.c:529
 msgid "Notes"
 msgstr "Сноски"
 

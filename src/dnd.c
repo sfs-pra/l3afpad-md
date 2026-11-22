@@ -66,6 +66,11 @@ static void dnd_drag_data_received_handler(GtkWidget *widget,
 
 	if (gtk_selection_data_get_length(selection_data) > 0 && info == TARGET_URI_LIST) {
 		files = g_uri_list_extract_uris((const gchar *)gtk_selection_data_get_data(selection_data));
+		if (mdtools_drop_files(files, x, y)) { /* images dropped on a Markdown document */
+			g_strfreev(files);
+			gtk_drag_finish(context, TRUE, FALSE, time);
+			return;
+		}
 		
 		while (files[i]) {
 			filename = g_filename_from_uri(files[i], NULL, NULL);
