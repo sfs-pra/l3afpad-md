@@ -102,6 +102,7 @@ Simple install procedure:
   $ ./autogen.sh                        # generate the `configure' script
   $ ./configure                         # run the `configure' script
   $ make                                # build L3afpad
+  $ make check                          # tests (the editing test needs xvfb-run, xdotool)
   [ Become root if necessary ]
   # make install-strip                  # install L3afpad
 

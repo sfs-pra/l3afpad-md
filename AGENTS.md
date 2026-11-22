@@ -197,6 +197,15 @@ src/l3afpad --version
 src/l3afpad --codeset=UTF-8 --tab-width=4 --jump=42 myfile.txt
 ```
 
+```bash
+# Tests: tests/html-test.sh (--html, no display needed) and tests/edit-test.sh (the Markdown
+# tools driven by xdotool in Xvfb; skipped without xvfb-run and xdotool)
+make check
+```
+
+After changing the Markdown menu, update the item numbers in `tests/edit-test.sh` (`fmt N`).
+After changing what the editing test produces on purpose, update `tests/edit-expected.md`.
+
 ## Common Tasks
 
 ### Adding a new menu item
