@@ -73,8 +73,10 @@ static void load_config_file(Conf *conf)
 			conf->height = atoi(buf);
 			fgets(buf, sizeof(buf), fp);
 			g_free(conf->fontname);
-			conf->fontname = g_strdup(buf);
+			conf->fontname = g_strdup(g_strchomp(buf));
 			fgets(buf, sizeof(buf), fp);
+			if (buf[0] == '\n') /* versions 1.0.2-17/18 wrote the font with an extra line break */
+				fgets(buf, sizeof(buf), fp);
 			conf->wordwrap = atoi(buf);
 			fgets(buf, sizeof(buf), fp);
 			conf->linenumbers = atoi(buf);
