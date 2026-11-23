@@ -167,18 +167,38 @@ static void cb_remove_tag(GtkTextBuffer *buf, GtkTextTag *tag)
 			mark_dirty(0, gtk_text_buffer_get_line_count(buffer) - 1);
 }
 
+/* Atom One Light on light themes, base16-ocean (as in TermMark and leaf) on dark ones */
+static const gchar *light_colors[] = {NULL, "#a626a4", "#50a14f", "#a0a1a7", "#986801", "#e45649", "#4078f2"};
+static const gchar *dark_colors[] = {NULL, "#b48ead", "#a3be8c", "#65737e", "#d08770", "#bf616a", "#8fa1b3"};
+/* mc's default skin and syntax files, in the VGA palette */
+static const gchar *mc_colors_base[] = {NULL, "#ffff55", "#00aa00", "#aa5500", "#55ff55", "#55ff55", "#00aaaa"};
+
+static gboolean dark_theme(void)
+{
+	GdkRGBA fg;
+
+	gtk_style_context_get_color(gtk_widget_get_style_context(text_view), GTK_STATE_FLAG_NORMAL, &fg);
+	return 0.299 * fg.red + 0.587 * fg.green + 0.114 * fg.blue > 0.5;
+}
+
+/* The color of a kind of code (HL_KEYWORD ...) in the current color scheme, without any
+ * language's own changes: for code blocks inside Markdown (View -> Formatted Editing). */
+const gchar *syntax_code_color(gint kind)
+{
+	if (kind < HL_KEYWORD || kind > HL_FUNCTION)
+		return NULL;
+	return mc_colors ? mc_colors_base[kind] : dark_theme() ? dark_colors[kind] : light_colors[kind];
+}
+
 /* Colors of the tags for the current language and color scheme. */
 static void apply_palette(void)
 {
-	/* Atom One Light on light themes, base16-ocean (as in TermMark and leaf) on dark ones */
-	static const gchar *light[] = {NULL, "#a626a4", "#50a14f", "#a0a1a7", "#986801", "#e45649", "#4078f2"};
-	static const gchar *dark[] = {NULL, "#b48ead", "#a3be8c", "#65737e", "#d08770", "#bf616a", "#8fa1b3"};
-	/* mc's default skin and syntax files, in the VGA palette */
-	const gchar *mc[] = {NULL, "#ffff55", "#00aa00", "#aa5500", "#55ff55", "#55ff55", "#00aaaa"};
+	const gchar **light = light_colors, **dark = dark_colors;
+	const gchar *mc[G_N_ELEMENTS(mc_colors_base)];
 	const gchar **colors;
-	GdkRGBA fg;
 	gint kind;
 
+	memcpy(mc, mc_colors_base, sizeof mc);
 	if (mc_colors) {
 		colors = mc;
 		if (lang == HL_LANG_C)
@@ -197,8 +217,7 @@ static void apply_palette(void)
 			mc[HL_NUMBER] = "#00aa00";     /* quote and list markers */
 		}
 	} else {
-		gtk_style_context_get_color(gtk_widget_get_style_context(text_view), GTK_STATE_FLAG_NORMAL, &fg);
-		colors = 0.299 * fg.red + 0.587 * fg.green + 0.114 * fg.blue > 0.5 ? dark : light;
+		colors = dark_theme() ? dark : light;
 	}
 	for (kind = HL_KEYWORD; kind <= HL_FUNCTION; kind++)
 		g_object_set(G_OBJECT(tags[kind]), "foreground", colors[kind],

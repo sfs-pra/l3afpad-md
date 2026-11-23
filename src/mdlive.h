@@ -22,5 +22,6 @@
 
 void mdlive_set_active(gboolean markdown);
 void on_md_live(void);
+gboolean mdlive_proportional(void);
 
 #endif /* _MDLIVE_H */

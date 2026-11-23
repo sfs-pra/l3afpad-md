@@ -130,6 +130,7 @@ static const gchar *markdown_short_labels[][2] = {
 /* Icon themes differ (PMaterial has no list icons, for one): the first icon the theme has is
  * used, else the text. */
 static const gchar *markdown_icons[][4] = {
+	{ "MdLive", "format-text-rich", NULL, "Aa" },
 	{ "MdOutline", "sidebar-show", "view-list", "☰" },
 	{ "MdPreview", "document-print-preview", "view-fullscreen", "◉" },
 	{ "MdSplit", "view-dual", "view-restore", "◫" },
@@ -164,7 +165,7 @@ static GtkToggleActionEntry markdown_toggles[] =
 	{ "MdPreview", "document-print-preview", N_("_Preview"), "<shift><control>M", NULL, G_CALLBACK(on_md_preview), FALSE },
 	{ "MdSplit", "view-dual", N_("Split _View"), "<shift><control>D", NULL, G_CALLBACK(on_md_split), FALSE },
 	{ "MdOutline", "sidebar-show", N_("O_utline"), "<shift><control>O", NULL, G_CALLBACK(on_md_outline), FALSE },
-	{ "MdLive", NULL, N_("Formatted _Editing"), "<shift><control>L", NULL, G_CALLBACK(on_md_live), FALSE },
+	{ "MdLive", "format-text-rich", N_("Formatted _Editing"), "<shift><control>L", NULL, G_CALLBACK(on_md_live), FALSE },
 };
 
 /* Format -> Split Layout: the value is "preview below" */
@@ -229,6 +230,7 @@ static const gchar *ui_info =
 "      <menuitem action='MdGotoHeading'/>"
 "    </menu>"
 "    <menu action='View'>"
+"      <menuitem action='MdLive'/>"
 "      <menuitem action='MdPreview'/>"
 "      <menuitem action='MdSplit'/>"
 "      <menu action='MdSplitLayout'>"
@@ -236,7 +238,6 @@ static const gchar *ui_info =
 "        <menuitem action='MdSplitBelow'/>"
 "      </menu>"
 "      <menuitem action='MdOutline'/>"
-"      <menuitem action='MdLive'/>"
 "      <separator/>"
 "      <menuitem action='WordWrap'/>"
 "      <menuitem action='LineNumbers'/>"
@@ -304,6 +305,7 @@ static const gchar *ui_info =
 "    </menu>"
 "  </menubar>"
 "  <toolbar name='MdToolbar'>"
+"    <toolitem action='MdLive'/>"
 "    <toolitem action='MdOutline'/>"
 "    <toolitem action='MdPreview'/>"
 "    <toolitem action='MdSplit'/>"

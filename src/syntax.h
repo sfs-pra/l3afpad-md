@@ -27,5 +27,6 @@ void syntax_set_enabled(gboolean on);
 enum { MC_COLORS_OFF, MC_COLORS_DEFAULT, MC_COLORS_DARKFAR };
 void syntax_set_mc_colors(gint scheme);
 const gchar *syntax_mc_css(gint scheme);
+const gchar *syntax_code_color(gint kind);
 
 #endif /* _SYNTAX_H */

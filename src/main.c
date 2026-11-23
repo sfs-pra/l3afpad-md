@@ -123,11 +123,7 @@ void save_config_file(void)
 	gboolean mdsplit, mdsplitbelow, mdoutline, mdlive;
 
 	gtk_window_get_size(GTK_WINDOW(pub->mw->window), &width, &height);
-	{
-		const PangoFontDescription *font_desc;
-		gtk_style_context_get(gtk_widget_get_style_context(pub->mw->view), 0, GTK_STYLE_PROPERTY_FONT, &font_desc, NULL);
-		fontname = pango_font_description_to_string(font_desc);
-	}
+	fontname = g_strdup(font_get_editor()); /* not the one Formatted Editing shows */
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	wordwrap = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar,
@@ -335,7 +331,7 @@ gint main(gint argc, gchar **argv)
 	conf->mdsplitbelow = FALSE;
 	conf->mdsplitpos = 500;
 	conf->mdoutline = FALSE;
-	conf->mdlive = FALSE;
+	conf->mdlive = TRUE; /* the main way to edit Markdown */
 
 	load_config_file(conf);
 

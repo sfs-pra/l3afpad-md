@@ -19,15 +19,38 @@
 
 #include "l3afpad.h"
 
+static gchar *editor_font; /* View -> Font, whatever is shown */
+
+/* The editor's font: the one chosen; in Formatted Editing its size in the interface's family
+ * (code and tables keep a monospace font through tags). */
 void set_text_font_by_name(GtkWidget *widget, gchar *fontname)
 {
 	PangoFontDescription *font_desc;
 
-	font_desc = pango_font_description_from_string(fontname);
+	if (fontname != editor_font) {
+		g_free(editor_font);
+		editor_font = g_strdup(fontname);
+	}
+	font_desc = pango_font_description_from_string(editor_font);
+	if (mdlive_proportional()) {
+		gchar *ui_font = NULL;
+		PangoFontDescription *ui;
+		g_object_get(gtk_settings_get_default(), "gtk-font-name", &ui_font, NULL);
+		ui = pango_font_description_from_string(ui_font ? ui_font : "Sans");
+		pango_font_description_set_family(font_desc, pango_font_description_get_family(ui));
+		pango_font_description_free(ui);
+		g_free(ui_font);
+	}
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	gtk_widget_override_font(widget, font_desc);
 	pango_font_description_free(font_desc);
 	G_GNUC_END_IGNORE_DEPRECATIONS
+}
+
+/* The font chosen for the editor, for the config file. */
+const gchar *font_get_editor(void)
+{
+	return editor_font ? editor_font : "Monospace 12";
 }
 
 static gchar *get_font_name_by_selector(GtkWidget *window, gchar *current_fontname)
@@ -51,9 +74,7 @@ void change_text_font_by_selector(GtkWidget *widget)
 {
 	gchar *current_fontname, *fontname;
 
-	const PangoFontDescription *font_desc;
-	gtk_style_context_get(gtk_widget_get_style_context(widget), 0, GTK_STYLE_PROPERTY_FONT, &font_desc, NULL);
-	current_fontname = pango_font_description_to_string(font_desc);
+	current_fontname = g_strdup(font_get_editor());
 	fontname = get_font_name_by_selector(
 		gtk_widget_get_toplevel(widget), current_fontname);
 	if (fontname) {
