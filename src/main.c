@@ -47,6 +47,7 @@ typedef struct {
 	gint mdsplitpos;                 /* the editor's share of the split, in thousandths */
 	gboolean mdoutline;              /* View -> Outline */
 	gboolean mdlive;                 /* View -> Formatted Editing */
+	gchar *mdfont;                   /* View -> Markdown Font, "" for the default */
 } Conf;
 
 static void load_config_file(Conf *conf)
@@ -105,6 +106,10 @@ static void load_config_file(Conf *conf)
 				conf->mdoutline = atoi(buf);
 			if (fgets(buf, sizeof(buf), fp))
 				conf->mdlive = atoi(buf);
+			if (fgets(buf, sizeof(buf), fp)) {
+				g_free(conf->mdfont);
+				conf->mdfont = g_strdup(g_strchomp(buf));
+			}
 		}
 		g_strfreev(num);
 	}
@@ -195,6 +200,7 @@ void save_config_file(void)
 	fprintf(fp, "%d\n", mdpreview_get_split_position());
 	fprintf(fp, "%d\n", mdoutline);
 	fprintf(fp, "%d\n", mdlive);
+	fprintf(fp, "%s\n", font_get_markdown());
 	fclose(fp);
 
 	g_free(fontname);
@@ -332,11 +338,13 @@ gint main(gint argc, gchar **argv)
 	conf->mdsplitpos = 500;
 	conf->mdoutline = FALSE;
 	conf->mdlive = TRUE; /* the main way to edit Markdown */
+	conf->mdfont = g_strdup("");
 
 	load_config_file(conf);
 
 	gtk_window_set_default_size(
 		GTK_WINDOW(pub->mw->window), conf->width, conf->height);
+	font_set_markdown(conf->mdfont);
 	set_text_font_by_name(pub->mw->view, conf->fontname);
 
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
@@ -387,6 +395,7 @@ gint main(gint argc, gchar **argv)
 
 	gtk_widget_show_all(pub->mw->window);
 	g_free(conf->fontname);
+	g_free(conf->mdfont);
 	g_free(conf);
 
 #if ENABLE_EMACS

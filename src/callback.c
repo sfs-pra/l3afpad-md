@@ -227,6 +227,12 @@ void on_edit_copy(void) { g_signal_emit_by_name(pub->mw->view, "copy-clipboard")
 void on_edit_paste(void) { g_signal_emit_by_name(pub->mw->view, "paste-clipboard"); }
 void on_edit_delete(void) { gtk_text_buffer_delete_selection(pub->mw->buffer, TRUE, TRUE); }
 
+/* GTK's emoji chooser (also Ctrl+; in the text): recently used ones first, search by name. */
+void on_edit_emoji(void)
+{
+	g_signal_emit_by_name(pub->mw->view, "insert-emoji");
+}
+
 void on_edit_select_all(void)
 {
 	set_selection_bound(pub->mw->buffer, 0, -1);
@@ -452,10 +458,10 @@ void on_help_shortcuts(void)
 		{ "<control>F", N_("Find") }, { "<control>G", N_("Find next (also F3)") },
 		{ "<shift><control>G", N_("Find previous (also Shift+F3)") }, { "<control>H", N_("Replace (also Ctrl+R)") },
 		{ "<control>J", N_("Go to line") },
+		{ "<control>period", N_("Insert an emoji (also Ctrl+;)") },
 		{ NULL, N_("Window") },
 		{ "<control>M", N_("Hide or show the menu bar") }, { "<control>T", N_("Always on top") },
 		{ NULL, N_("Markdown: view") },
-		{ "<shift><control>M", N_("Preview instead of the editor") },
 		{ "<shift><control>D", N_("Editor and preview side by side") },
 		{ "<shift><control>O", N_("Outline of the headings") },
 		{ "<shift><control>L", N_("Formatted editing: markup shown on the cursor's line only") },

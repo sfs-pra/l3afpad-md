@@ -21,10 +21,8 @@
 #define _MDPREVIEW_H
 
 GtkWidget *mdpreview_create(void);
-void mdpreview_show(gboolean on);
 void mdpreview_set_mc_colors(gint scheme);
-void mdpreview_show_cursor(void);
-void on_md_preview(void);
+void mdpreview_apply_font(void);
 void on_md_split(void);
 void mdpreview_set_active(gboolean markdown);
 gint mdpreview_get_split_position(void);

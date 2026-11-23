@@ -19,10 +19,28 @@
 
 #include "l3afpad.h"
 
-static gchar *editor_font; /* View -> Font, whatever is shown */
+static gchar *editor_font;   /* View -> Font, whatever is shown */
+static gchar *markdown_font; /* View -> Markdown Font; NULL: the interface's family, the editor's size */
 
-/* The editor's font: the one chosen; in Formatted Editing its size in the interface's family
- * (code and tables keep a monospace font through tags). */
+/* The font of Markdown text: in Formatted Editing and in the preview (code and tables keep a
+ * monospace font through tags). */
+PangoFontDescription *font_markdown_desc(void)
+{
+	PangoFontDescription *font_desc, *ui;
+	gchar *ui_font = NULL;
+
+	if (markdown_font)
+		return pango_font_description_from_string(markdown_font);
+	font_desc = pango_font_description_from_string(font_get_editor());
+	g_object_get(gtk_settings_get_default(), "gtk-font-name", &ui_font, NULL);
+	ui = pango_font_description_from_string(ui_font ? ui_font : "Sans");
+	pango_font_description_set_family(font_desc, pango_font_description_get_family(ui));
+	pango_font_description_free(ui);
+	g_free(ui_font);
+	return font_desc;
+}
+
+/* The editor's font: the one chosen, or the Markdown one in Formatted Editing. */
 void set_text_font_by_name(GtkWidget *widget, gchar *fontname)
 {
 	PangoFontDescription *font_desc;
@@ -31,20 +49,25 @@ void set_text_font_by_name(GtkWidget *widget, gchar *fontname)
 		g_free(editor_font);
 		editor_font = g_strdup(fontname);
 	}
-	font_desc = pango_font_description_from_string(editor_font);
-	if (mdlive_proportional()) {
-		gchar *ui_font = NULL;
-		PangoFontDescription *ui;
-		g_object_get(gtk_settings_get_default(), "gtk-font-name", &ui_font, NULL);
-		ui = pango_font_description_from_string(ui_font ? ui_font : "Sans");
-		pango_font_description_set_family(font_desc, pango_font_description_get_family(ui));
-		pango_font_description_free(ui);
-		g_free(ui_font);
-	}
+	font_desc = mdlive_proportional() ? font_markdown_desc() : pango_font_description_from_string(editor_font);
 	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
 	gtk_widget_override_font(widget, font_desc);
 	pango_font_description_free(font_desc);
 	G_GNUC_END_IGNORE_DEPRECATIONS
+	mdpreview_apply_font(); /* its default follows the editor's size */
+}
+
+/* The Markdown font for the config file: "" for the default. */
+const gchar *font_get_markdown(void)
+{
+	return markdown_font ? markdown_font : "";
+}
+
+void font_set_markdown(const gchar *fontname)
+{
+	g_free(markdown_font);
+	markdown_font = fontname && *fontname ? g_strdup(fontname) : NULL;
+	set_text_font_by_name(pub->mw->view, editor_font ? editor_font : (gchar *)font_get_editor());
 }
 
 /* The font chosen for the editor, for the config file. */
@@ -68,6 +91,22 @@ static gchar *get_font_name_by_selector(GtkWidget *window, gchar *current_fontna
 	gtk_widget_destroy(dialog);
 
 	return fontname;
+}
+
+/* View -> Markdown Font... */
+void on_markdown_font(void)
+{
+	PangoFontDescription *desc = font_markdown_desc();
+	gchar *current = pango_font_description_to_string(desc), *fontname;
+
+	pango_font_description_free(desc);
+	fontname = get_font_name_by_selector(pub->mw->window, current);
+	if (fontname) {
+		font_set_markdown(fontname);
+		indent_refresh_tab_width(pub->mw->view);
+	}
+	g_free(fontname);
+	g_free(current);
 }
 
 void change_text_font_by_selector(GtkWidget *widget)

@@ -44,12 +44,14 @@ static GtkActionEntry menu_items[] =
 	{ "Paste", "edit-paste", N_("_Paste"), "<control>V", NULL, G_CALLBACK(on_edit_paste) },
 	{ "Delete", "edit-delete", N_("_Delete"), NULL, NULL, G_CALLBACK(on_edit_delete) },
 	{ "SelectAll", NULL, N_("Select _All"), "<control>A", NULL, G_CALLBACK(on_edit_select_all) },
+	{ "Emoji", "face-smile", N_("Insert _Emoji..."), "<control>period", NULL, G_CALLBACK(on_edit_emoji) },
 	{ "Find", "edit-find", N_("_Find..."), "<control>F", NULL, G_CALLBACK(on_search_find) },
 	{ "FindNext", NULL, N_("Find _Next"), "<control>G", NULL, G_CALLBACK(on_search_find_next) },
 	{ "FindPrevious", NULL, N_("Find _Previous"), "<shift><control>G", NULL, G_CALLBACK(on_search_find_previous) },
 	{ "Replace", "edit-find-replace", N_("_Replace..."), "<control>H", NULL, G_CALLBACK(on_search_replace) },
 	{ "JumpTo", "go-jump", N_("_Jump To..."), "<control>J", NULL, G_CALLBACK(on_search_jump_to) },
 	{ "Font", "font-select", N_("_Font..."), NULL, NULL, G_CALLBACK(on_option_font) },
+	{ "MarkdownFont", NULL, N_("Markdown Fo_nt..."), NULL, NULL, G_CALLBACK(on_markdown_font) },
 	{ "McColors", NULL, N_("Midnight _Commander Colors"), NULL, NULL, NULL },
 	{ "AutoSaveChars", NULL, N_("Auto Save Chars..."), NULL, NULL, G_CALLBACK(on_option_auto_save_chars) },
 	{ "AutoSaveSeconds", NULL, N_("Auto Save Seconds..."), NULL, NULL, G_CALLBACK(on_option_auto_save_seconds) },
@@ -132,7 +134,6 @@ static const gchar *markdown_short_labels[][2] = {
 static const gchar *markdown_icons[][4] = {
 	{ "MdLive", "format-text-rich", NULL, "Aa" },
 	{ "MdOutline", "sidebar-show", "view-list", "☰" },
-	{ "MdPreview", "document-print-preview", "view-fullscreen", "◉" },
 	{ "MdSplit", "view-dual", "view-restore", "◫" },
 	{ "MdBrowser", "web-browser", "applications-internet", "www" },
 	{ "MdBold", "format-text-bold", NULL, "B" },
@@ -162,7 +163,6 @@ static gboolean has_icon(GtkIconTheme *theme, const gchar *name)
 
 static GtkToggleActionEntry markdown_toggles[] =
 {
-	{ "MdPreview", "document-print-preview", N_("_Preview"), "<shift><control>M", NULL, G_CALLBACK(on_md_preview), FALSE },
 	{ "MdSplit", "view-dual", N_("Split _View"), "<shift><control>D", NULL, G_CALLBACK(on_md_split), FALSE },
 	{ "MdOutline", "sidebar-show", N_("O_utline"), "<shift><control>O", NULL, G_CALLBACK(on_md_outline), FALSE },
 	{ "MdLive", "format-text-rich", N_("Formatted _Editing"), "<shift><control>L", NULL, G_CALLBACK(on_md_live), FALSE },
@@ -219,6 +219,8 @@ static const gchar *ui_info =
 "      <menuitem action='Delete'/>"
 "      <separator/>"
 "      <menuitem action='SelectAll'/>"
+"      <separator/>"
+"      <menuitem action='Emoji'/>"
 "    </menu>"
 "    <menu action='Search'>"
 "      <menuitem action='Find'/>"
@@ -231,7 +233,6 @@ static const gchar *ui_info =
 "    </menu>"
 "    <menu action='View'>"
 "      <menuitem action='MdLive'/>"
-"      <menuitem action='MdPreview'/>"
 "      <menuitem action='MdSplit'/>"
 "      <menu action='MdSplitLayout'>"
 "        <menuitem action='MdSplitRight'/>"
@@ -248,6 +249,7 @@ static const gchar *ui_info =
 "        <menuitem action='McDarkFar'/>"
 "      </menu>"
 "      <menuitem action='Font'/>"
+"      <menuitem action='MarkdownFont'/>"
 "    </menu>"
 "    <menu action='Format'>"
 "      <menuitem action='MdBold'/>"
@@ -307,7 +309,6 @@ static const gchar *ui_info =
 "  <toolbar name='MdToolbar'>"
 "    <toolitem action='MdLive'/>"
 "    <toolitem action='MdOutline'/>"
-"    <toolitem action='MdPreview'/>"
 "    <toolitem action='MdSplit'/>"
 "    <toolitem action='MdBrowser'/>"
 "    <separator/>"
@@ -327,6 +328,7 @@ static const gchar *ui_info =
 "    <toolitem action='MdTask'/>"
 "    <toolitem action='MdQuote'/>"
 "    <toolitem action='MdNote'/>"
+"    <toolitem action='Emoji'/>"
 "    <toolitem action='MdCodeBlock'/>"
 "    <separator/>"
 "    <toolitem action='MdRule'/>"

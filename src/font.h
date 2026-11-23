@@ -23,5 +23,9 @@
 void set_text_font_by_name(GtkWidget *widget, gchar *fontname);
 void change_text_font_by_selector(GtkWidget *widget);
 const gchar *font_get_editor(void);
+PangoFontDescription *font_markdown_desc(void);
+const gchar *font_get_markdown(void);
+void font_set_markdown(const gchar *fontname);
+void on_markdown_font(void);
 
 #endif /* _FONT_H */
