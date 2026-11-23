@@ -227,8 +227,8 @@ void on_edit_copy(void) { g_signal_emit_by_name(pub->mw->view, "copy-clipboard")
 void on_edit_paste(void) { g_signal_emit_by_name(pub->mw->view, "paste-clipboard"); }
 void on_edit_delete(void) { gtk_text_buffer_delete_selection(pub->mw->buffer, TRUE, TRUE); }
 
-/* GTK's emoji chooser (also Ctrl+; in the text): recently used ones first, search by name. It
- * leaves out the emoji no font can draw, so without an emoji font it is empty: say so instead. */
+/* The emoji chooser (emojipicker.c, also Ctrl+; in the text): recently used ones first, search by
+ * name. It leaves out the emoji no font can draw, so without an emoji font it is empty: say so instead. */
 void on_edit_emoji(void)
 {
 	PangoLayout *layout = gtk_widget_create_pango_layout(pub->mw->view, "\xf0\x9f\x92\xac"); /* 💬 */

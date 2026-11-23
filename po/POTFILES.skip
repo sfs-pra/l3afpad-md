@@ -1,0 +1,2 @@
+# uses GTK's own translations (gtk30 domain), nothing for l3afpad to translate
+src/emojipicker.c
