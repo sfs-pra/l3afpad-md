@@ -64,12 +64,13 @@ Features
     mc syntax colors), whatever the GTK theme
   * Recent files, kept in GTK's recent files list
   * Markdown (.md files), with a toolbar:
-    - View: Formatted Editing (Shift+Ctrl+L, on by default: the text
+    - View: Outline (Shift+Ctrl+O: a side panel of the headings),
+      Formatted Editing (Shift+Ctrl+L, on by default: the text
       formatted in the editor, markup shown on the cursor's line only),
-      Split View (Shift+Ctrl+D: a preview rendered by md4c beside or below
+      Preview (Shift+Ctrl+M: the preview instead of the editor, at the
+      editor's place), Split View (Shift+Ctrl+D: a preview rendered by md4c beside or below
       the editor, following it and marking the cursor's block; tables and
-      pictures fitted to it), Outline (Shift+Ctrl+O: a side panel of the
-      headings), Markdown Font
+      pictures fitted to it), Markdown Font
     - Edit: Insert Emoji (Ctrl+.), with any emoji font; a right click
       shows its skin tones, the hand by the search sets one for all;
       Ctrl+wheel zooms; Ω: arrows, math, Greek, currencies, typography,

@@ -192,8 +192,9 @@ static const gchar *markdown_short_labels[][2] = {
  * looks in the user's theme, then in Adwaita (installed with GTK). The first name found is used,
  * else the text, also drawn in the text color. "Aa" has no fitting icon anywhere. */
 static const gchar *markdown_icons[][4] = {
-	{ "MdLive", NULL, NULL, "Aa" },
 	{ "MdOutline", "sidebar-show", "view-list", "☰" },
+	{ "MdLive", NULL, NULL, "Aa" },
+	{ "MdPreview", "document-print-preview", "x-office-document", "◉" },
 	{ "MdSplit", "view-dual", "view-paged", "◫" },
 	{ "MdBrowser", "web-browser", "applications-internet", "www" },
 	{ "MdBold", "format-text-bold", NULL, "B" },
@@ -225,6 +226,7 @@ static gchar *symbolic_icon(const gchar *name)
 
 static GtkToggleActionEntry markdown_toggles[] =
 {
+	{ "MdPreview", "document-print-preview", N_("_Preview"), "<shift><control>M", NULL, G_CALLBACK(on_md_preview), FALSE },
 	{ "MdSplit", "view-dual", N_("Split _View"), "<shift><control>D", NULL, G_CALLBACK(on_md_split), FALSE },
 	{ "MdOutline", "sidebar-show", N_("O_utline"), "<shift><control>O", NULL, G_CALLBACK(on_md_outline), FALSE },
 	{ "MdLive", "format-text-rich", N_("Formatted _Editing"), "<shift><control>L", NULL, G_CALLBACK(on_md_live), FALSE },
@@ -294,13 +296,14 @@ static const gchar *ui_info =
 "      <menuitem action='MdGotoHeading'/>"
 "    </menu>"
 "    <menu action='View'>"
+"      <menuitem action='MdOutline'/>"
 "      <menuitem action='MdLive'/>"
+"      <menuitem action='MdPreview'/>"
 "      <menuitem action='MdSplit'/>"
 "      <menu action='MdSplitLayout'>"
 "        <menuitem action='MdSplitRight'/>"
 "        <menuitem action='MdSplitBelow'/>"
 "      </menu>"
-"      <menuitem action='MdOutline'/>"
 "      <separator/>"
 "      <menuitem action='WordWrap'/>"
 "      <menuitem action='LineNumbers'/>"
@@ -384,8 +387,9 @@ static const gchar *ui_info =
 "    </menu>"
 "  </menubar>"
 "  <toolbar name='MdToolbar'>"
-"    <toolitem action='MdLive'/>"
 "    <toolitem action='MdOutline'/>"
+"    <toolitem action='MdLive'/>"
+"    <toolitem action='MdPreview'/>"
 "    <toolitem action='MdSplit'/>"
 "    <toolitem action='MdBrowser'/>"
 "    <separator/>"

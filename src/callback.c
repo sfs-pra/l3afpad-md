@@ -527,6 +527,7 @@ void on_help_shortcuts(void)
 		{ NULL, N_("Window") },
 		{ "<control>M", N_("Hide or show the menu bar") }, { "<control>T", N_("Always on top") },
 		{ NULL, N_("Markdown: view") },
+		{ "<shift><control>M", N_("Preview instead of the editor") },
 		{ "<shift><control>D", N_("Editor and preview side by side") },
 		{ "<shift><control>O", N_("Outline of the headings") },
 		{ "<shift><control>L", N_("Formatted editing: markup shown on the cursor's line only") },

@@ -1292,6 +1292,7 @@ static void go_to_line(gint line)
 	gtk_text_buffer_get_iter_at_line(BUFFER, &iter, line);
 	gtk_text_buffer_place_cursor(BUFFER, &iter);
 	gtk_text_view_scroll_to_iter(GTK_TEXT_VIEW(pub->mw->view), &iter, 0, TRUE, 0, 0);
+	mdpreview_show_cursor(); /* the preview alone: it goes there too */
 }
 
 /* A list of the headings; the chosen one goes to the top of the view. */
