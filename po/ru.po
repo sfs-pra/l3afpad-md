@@ -903,8 +903,8 @@ msgstr "Если файл изменила другая программа, по
 msgid "Emoji"
 msgstr "Эмодзи"
 
-msgid "Ctrl+.: the hand by the search sets the skin tone, a right click on an emoji its own; Ctrl+wheel or the buttons by the search change the size."
-msgstr "Ctrl+.: рука у поиска задаёт оттенок кожи, правая кнопка на эмодзи — его собственный; Ctrl+колесо или кнопки у поиска меняют размер."
+msgid "Ctrl+.: the hand by the search sets the skin tone, a right click on an emoji its own; Ctrl+wheel or the buttons by the search change the size; Ω at the bottom: arrows, math, Greek letters, currencies and other symbols. Search in English works too."
+msgstr "Ctrl+.: рука у поиска задаёт оттенок кожи, правая кнопка на эмодзи — его собственный; Ctrl+колесо или кнопки у поиска меняют размер; Ω внизу: стрелки, математика, греческие буквы, валюты и другие символы. Искать можно и по-английски."
 
 #~ msgid "_Preview"
 #~ msgstr "_Просмотр"

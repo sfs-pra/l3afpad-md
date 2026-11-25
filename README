@@ -72,7 +72,9 @@ Features
       headings), Markdown Font
     - Edit: Insert Emoji (Ctrl+.), with any emoji font; a right click
       shows its skin tones, the hand by the search sets one for all;
-      Ctrl+wheel zooms (src/emojipicker.c, also
+      Ctrl+wheel zooms; Ω: arrows, math, Greek, currencies, typography,
+      box drawing and other symbols; search also in English
+      (src/emojipicker.c and emojisymbols.h, also
       the separate emoji-picker program)
     - File: Export to HTML (Shift+Ctrl+E) and Open in Browser
       (Shift+Ctrl+B) in GitHub's style; also without a window:

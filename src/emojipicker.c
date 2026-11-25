@@ -9,9 +9,11 @@
 
 #include <string.h>
 #include "emojipicker.h"
+#include "emojisymbols.h"
 
 #define MAX_RECENT 21
 #define N_SECTIONS 10	/* recent + GTK's emoji groups 0..9 without 2 (skin tones) */
+#define N_ALL (N_SECTIONS + G_N_ELEMENTS(symbol_groups))	/* then the symbols */
 #define ZOOM_MIN 0.75
 #define ZOOM_MAX 3.0
 #define ZOOM_STEP 0.25
@@ -25,7 +27,7 @@ typedef struct {
 	GtkWidget *target, *popover;	/* in a program's widget, or else in a window of its own */
 	GtkWidget *search, *stack, *scrolled;
 	GtkWidget *tones;		/* the skin tones of an emoji, while shown */
-	Section sec[N_SECTIONS];
+	Section sec[N_ALL];
 	EmojiPickedFunc func;
 	gpointer data;
 	GSettings *settings;	/* GTK's recent-emoji, shared with GTK's own chooser */
@@ -50,6 +52,12 @@ static const struct { const gchar *title, *icon; } groups[N_SECTIONS] = {
 	{ "Symbols", "emoji-symbols-symbolic" },
 	{ "Flags", "emoji-flags-symbolic" },
 };
+
+/* symbol names and headings: Russian, else English */
+static gboolean russian(void)
+{
+	return g_str_has_prefix(pango_language_to_string(gtk_get_default_language()), "ru");
+}
 
 static gint section_of_group(guint group)
 {
@@ -135,8 +143,9 @@ static void label_set_zoom(GtkWidget *label, gdouble zoom)
 
 /* ---- one emoji -------------------------------------------------------------------------- */
 
-/* codes of GTK's list; 0 stands for a skin tone: `modifier`, or left out */
-static gchar *emoji_text(GVariant *codes, gunichar modifier)
+/* codes of GTK's list; 0 stands for a skin tone: `modifier`, or left out. A symbol (not an
+ * emoji) is left as text: no U+FE0F, which would make ↔ or ™ a colored emoji. */
+static gchar *emoji_text(GVariant *codes, gunichar modifier, gboolean symbol)
 {
 	GString *s = g_string_new(NULL);
 	GVariantIter iter;
@@ -148,7 +157,7 @@ static gchar *emoji_text(GVariant *codes, gunichar modifier)
 			g_string_append_unichar(s, code ? code : modifier);
 			n++;
 		}
-	if (n == 1)
+	if (n == 1 && !symbol)
 		g_string_append_unichar(s, 0xFE0F);	/* draw it as an emoji, not as text */
 	return g_string_free(s, FALSE);
 }
@@ -187,10 +196,10 @@ static gboolean on_child_popup_menu(GtkWidget *child, Picker *p)
 }
 
 /* A box child for the emoji, NULL if the font cannot draw it (measured at zoom 1). */
-static GtkWidget *emoji_child(Picker *p, GVariant *codes, gunichar modifier, const gchar *name,
-	const gchar * const *keywords)
+static GtkWidget *emoji_child(Picker *p, GVariant *codes, gunichar modifier, gboolean symbol,
+	const gchar *name, const gchar * const *keywords)
 {
-	gchar *text = emoji_text(codes, modifier);
+	gchar *text = emoji_text(codes, modifier, symbol);
 	GtkWidget *label = g_object_ref_sink(gtk_label_new(text));
 	GtkWidget *child;
 	gboolean drawable;
@@ -210,10 +219,11 @@ static GtkWidget *emoji_child(Picker *p, GVariant *codes, gunichar modifier, con
 	g_object_unref(label);
 	g_object_set_data_full(G_OBJECT(child), "codes", g_variant_ref(codes), (GDestroyNotify)g_variant_unref);
 	g_object_set_data(G_OBJECT(child), "modifier", GUINT_TO_POINTER(modifier));
+	g_object_set_data(G_OBJECT(child), "symbol", GINT_TO_POINTER(symbol));
 	g_object_set_data_full(G_OBJECT(child), "name", g_strdup(name), g_free);
 	words = keywords ? g_strjoinv(" ", (gchar **)keywords) : NULL;
 	if (p->english) { /* found by its English words too */
-		gchar *plain = emoji_text(codes, 0);
+		gchar *plain = emoji_text(codes, 0, FALSE);
 		const gchar *en = g_hash_table_lookup(p->english, plain);
 
 		text = g_strconcat(name, " ", words ? words : "", " ", en ? en : "", NULL);
@@ -229,13 +239,13 @@ static GtkWidget *emoji_child(Picker *p, GVariant *codes, gunichar modifier, con
 	return child;
 }
 
-static void add_emoji(Picker *p, gint sec, GVariant *codes, gunichar modifier, const gchar *name,
-	const gchar * const *keywords)
+static void add_emoji(Picker *p, gint sec, GVariant *codes, gunichar modifier, gboolean symbol,
+	const gchar *name, const gchar * const *keywords)
 {
-	GtkWidget *child = emoji_child(p, codes, modifier, name, keywords);
+	GtkWidget *child = emoji_child(p, codes, modifier, symbol, name, keywords);
 
 	if (!child && modifier) /* the font has it, but not in that tone */
-		child = emoji_child(p, codes, 0, name, keywords);
+		child = emoji_child(p, codes, 0, symbol, name, keywords);
 	if (child)
 		gtk_container_add(GTK_CONTAINER(p->sec[sec].flow), child);
 }
@@ -247,7 +257,7 @@ static void populate_recent(Picker *p)
 	GList *old = gtk_container_get_children(GTK_CONTAINER(p->sec[0].flow)), *l;
 	GVariant *list, *codes;
 	GVariantIter iter;
-	const gchar *name;
+	const gchar *name, *kind;
 	guint32 modifier;
 
 	for (l = old; l; l = l->next)
@@ -257,14 +267,15 @@ static void populate_recent(Picker *p)
 		return;
 	list = g_settings_get_value(p->settings, "recent-emoji");
 	g_variant_iter_init(&iter, list);
-	while (g_variant_iter_next(&iter, "((@au&s&s)u)", &codes, &name, NULL, &modifier)) {
-		add_emoji(p, 0, codes, modifier, name, NULL);
+	while (g_variant_iter_next(&iter, "((@au&s&s)u)", &codes, &name, &kind, &modifier)) {
+		add_emoji(p, 0, codes, modifier, !strcmp(kind, "symbol"), name, NULL);
 		g_variant_unref(codes);
 	}
 	g_variant_unref(list);
 }
 
-static void add_recent(Picker *p, GVariant *codes, gunichar modifier, const gchar *name)
+/* a symbol is marked by "symbol" in the field GTK keeps for a short name and leaves empty */
+static void add_recent(Picker *p, GVariant *codes, gunichar modifier, gboolean symbol, const gchar *name)
 {
 	GVariantBuilder b;
 	GVariant *list, *item;
@@ -274,7 +285,7 @@ static void add_recent(Picker *p, GVariant *codes, gunichar modifier, const gcha
 	if (!p->settings)
 		return;
 	g_variant_builder_init(&b, G_VARIANT_TYPE("a((auss)u)"));
-	g_variant_builder_add(&b, "((@auss)u)", codes, name, "", modifier);
+	g_variant_builder_add(&b, "((@auss)u)", codes, name, symbol ? "symbol" : "", modifier);
 	list = g_settings_get_value(p->settings, "recent-emoji");
 	g_variant_iter_init(&iter, list);
 	while ((item = g_variant_iter_next_value(&iter))) {
@@ -321,6 +332,7 @@ typedef struct {
 	Picker *p;
 	GVariant *codes;
 	gunichar modifier;
+	gboolean symbol;
 	gchar *name;
 } Recent;
 
@@ -328,7 +340,7 @@ static gboolean add_recent_later(gpointer data)
 {
 	Recent *r = data;
 
-	add_recent(r->p, r->codes, r->modifier, r->name);
+	add_recent(r->p, r->codes, r->modifier, r->symbol, r->name);
 	g_variant_unref(r->codes);
 	g_free(r->name);
 	g_free(r);
@@ -343,6 +355,7 @@ static void pick(Picker *p, GtkFlowBoxChild *child)
 	r->p = p;
 	r->codes = g_variant_ref(g_object_get_data(G_OBJECT(child), "codes"));
 	r->modifier = GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(child), "modifier"));
+	r->symbol = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(child), "symbol"));
 	r->name = g_strdup(g_object_get_data(G_OBJECT(child), "name"));
 	if (p->tones)
 		gtk_popover_popdown(GTK_POPOVER(p->tones));
@@ -400,7 +413,7 @@ static void show_tones(Picker *p, GtkWidget *child)
 	gtk_container_set_border_width(GTK_CONTAINER(flow), 4);
 	gtk_container_add(GTK_CONTAINER(p->tones), flow);
 	for (m = 0; m <= 5; m++) { /* none, then U+1F3FB..U+1F3FF */
-		GtkWidget *tone = emoji_child(p, codes, m ? 0x1F3FA + m : 0, g_object_get_data(G_OBJECT(child), "name"), NULL);
+		GtkWidget *tone = emoji_child(p, codes, m ? 0x1F3FA + m : 0, FALSE, g_object_get_data(G_OBJECT(child), "name"), NULL);
 
 		if (tone)
 			gtk_container_add(GTK_CONTAINER(flow), tone);
@@ -455,7 +468,7 @@ static void set_tone(Picker *p, gunichar tone)
 	p->tone = tone;
 	gtk_button_set_label(GTK_BUTTON(p->tone_button), text);
 	g_free(text);
-	for (i = 1; i < N_SECTIONS; i++) {
+	for (i = 1; i < N_SECTIONS; i++) { /* the emoji ones */
 		GList *children = gtk_container_get_children(GTK_CONTAINER(p->sec[i].flow)), *l;
 
 		for (l = children; l; l = l->next) {
@@ -463,7 +476,7 @@ static void set_tone(Picker *p, gunichar tone)
 
 			if (!has_tones(codes))
 				continue;
-			text = emoji_text(codes, tone);
+			text = emoji_text(codes, tone, FALSE);
 			gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(l->data))), text);
 			g_object_set_data(G_OBJECT(l->data), "modifier", GUINT_TO_POINTER(tone));
 			g_free(text);
@@ -521,7 +534,7 @@ static void set_zoom(Picker *p, gdouble zoom)
 	if (zoom == p->zoom)
 		return;
 	p->zoom = zoom;
-	for (i = 0; i < N_SECTIONS; i++) {
+	for (i = 0; i < N_ALL; i++) {
 		GList *children = gtk_container_get_children(GTK_CONTAINER(p->sec[i].flow)), *l;
 
 		for (l = children; l; l = l->next)
@@ -597,7 +610,7 @@ static void on_search_changed(GtkSearchEntry *entry, Picker *p)
 
 	g_strfreev(p->terms);
 	p->terms = g_str_tokenize_and_fold(gtk_entry_get_text(GTK_ENTRY(entry)), NULL, NULL);
-	for (i = 0; i < N_SECTIONS; i++) {
+	for (i = 0; i < N_ALL; i++) {
 		Section *sec = &p->sec[i];
 
 		sec->any = FALSE;
@@ -615,7 +628,7 @@ static void on_search_activate(GtkEntry *entry, Picker *p)
 {
 	gint i;
 
-	for (i = 0; i < N_SECTIONS; i++) {
+	for (i = 0; i < N_ALL; i++) {
 		GList *children = gtk_container_get_children(GTK_CONTAINER(p->sec[i].flow)), *l;
 
 		for (l = children; l && !gtk_widget_get_child_visible(l->data); l = l->next);
@@ -736,12 +749,24 @@ static Picker *picker_new(GtkWidget *container)
 	bar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
 	gtk_box_pack_end(GTK_BOX(vbox), bar, FALSE, FALSE, 0);
 
-	for (i = 0; i < N_SECTIONS; i++) {
+	for (i = 0; i < N_ALL; i++) {
 		Section *sec = &p->sec[i];
-		GtkWidget *button = flat_button(groups[i].icon);
+		GtkWidget *button = NULL;
 		GtkGesture *gesture;
 
-		if (groups[i].title) {
+		if (i < N_SECTIONS) /* emoji: GTK's titles and icons */
+			button = flat_button(groups[i].icon);
+		else if (i == N_SECTIONS) { /* symbols: one button to the first of them */
+			button = gtk_button_new_with_label("\xce\xa9"); /* Ω */
+			gtk_button_set_relief(GTK_BUTTON(button), GTK_RELIEF_NONE);
+			gtk_widget_set_focus_on_click(button, FALSE);
+		}
+		if (i >= N_SECTIONS) {
+			sec->heading = gtk_label_new(russian() ? symbol_groups[i - N_SECTIONS].ru : symbol_groups[i - N_SECTIONS].en);
+			gtk_label_set_xalign(GTK_LABEL(sec->heading), 0);
+			g_object_set(sec->heading, "margin-start", 8, "margin-top", 6, NULL);
+			gtk_box_pack_start(GTK_BOX(list), sec->heading, FALSE, FALSE, 0);
+		} else if (groups[i].title) {
 			sec->heading = gtk_label_new(i == 7 ? g_dpgettext2("gtk30", "emoji category", groups[i].title)
 				: g_dgettext("gtk30", groups[i].title));
 			gtk_label_set_xalign(GTK_LABEL(sec->heading), 0);
@@ -765,6 +790,8 @@ static Picker *picker_new(GtkWidget *container)
 		g_object_set_data_full(G_OBJECT(sec->flow), "long-press", gesture, g_object_unref);
 		gtk_box_pack_start(GTK_BOX(list), sec->flow, FALSE, FALSE, 0);
 
+		if (!button)
+			continue;
 		gtk_style_context_add_class(gtk_widget_get_style_context(button), "emoji-section");
 		g_object_set_data(G_OBJECT(button), "section", GINT_TO_POINTER(i));
 		g_signal_connect(button, "clicked", G_CALLBACK(on_section_clicked), p);
@@ -788,7 +815,7 @@ static Picker *picker_new(GtkWidget *container)
 				gchar **words = (gchar **)g_variant_get_strv(keywords, NULL);
 				gchar *joined = g_strjoinv(" ", words);
 
-				g_hash_table_replace(p->english, emoji_text(codes, 0), g_strconcat(name, " ", joined, NULL));
+				g_hash_table_replace(p->english, emoji_text(codes, 0, FALSE), g_strconcat(name, " ", joined, NULL));
 				g_free(joined);
 				g_free(words);
 				g_variant_unref(keywords);
@@ -804,12 +831,24 @@ static Picker *picker_new(GtkWidget *container)
 		const gchar **words = g_variant_get_strv(keywords, NULL);
 
 		if (section_of_group(group) > 0)
-			add_emoji(p, section_of_group(group), codes, has_tones(codes) ? p->tone : 0, name, words);
+			add_emoji(p, section_of_group(group), codes, has_tones(codes) ? p->tone : 0, FALSE, name, words);
 		g_free(words);
 		g_variant_unref(keywords);
 		g_variant_unref(codes);
 	}
 	g_variant_unref(data);
+	for (i = 0; i < (gint)G_N_ELEMENTS(symbol_groups); i++) {
+		const Symbol *sym;
+
+		for (sym = symbol_groups[i].symbols; sym->c; sym++) {
+			const gchar *words[] = { sym->en, sym->ru, symbol_groups[i].en, symbol_groups[i].ru, NULL };
+			guint32 c = sym->c;
+
+			codes = g_variant_ref_sink(g_variant_new_fixed_array(G_VARIANT_TYPE_UINT32, &c, 1, sizeof c));
+			add_emoji(p, N_SECTIONS + i, codes, 0, TRUE, russian() ? sym->ru : sym->en, words);
+			g_variant_unref(codes);
+		}
+	}
 	populate_recent(p);
 	on_search_changed(GTK_SEARCH_ENTRY(p->search), p);
 	return p;
@@ -861,7 +900,7 @@ GtkWidget *emoji_picker_window_new(EmojiPickedFunc func, gpointer data)
 	g_object_unref(css);
 	/* a wide (maximized) window: more emoji per line, not wider gaps; and not as wide as all of
 	 * them in one line to begin with */
-	for (gint i = 0; i < N_SECTIONS; i++)
+	for (gint i = 0; i < N_ALL; i++)
 		gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(p->sec[i].flow), 100);
 	gtk_window_set_default_size(GTK_WINDOW(window), 420, 470);
 	p->func = func;
