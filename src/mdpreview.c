@@ -59,6 +59,7 @@ typedef struct {
 	gint quote_depth;
 	gboolean after_marker;   /* a list marker was just written: the item's first paragraph goes on its line */
 	gboolean in_table, in_code;
+	gboolean in_comment;     /* in an HTML comment: <!-- .. --> over lines */
 	GPtrArray *table;        /* rows: GPtrArray of gchar* cells */
 	GString *cell;
 	GArray *aligns;          /* MD_ALIGN per column */
@@ -806,8 +807,19 @@ static int text_cb(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size, void *da
 	case MD_TEXT_HTML:
 		if (g_ascii_strncasecmp(text, "<br", 3) == 0)
 			insert(r, "\n", 1);
-		else if (!r->in_table && g_slist_find(r->tags, tag("html")))
-			insert(r, text, size); /* raw HTML blocks are shown dimmed; inline tags are dropped */
+		else if (!r->in_table && g_slist_find(r->tags, tag("html"))) {
+			/* raw HTML blocks are shown dimmed, but not comments (<!-- toc --> and such): they
+			 * are not shown by a browser either; inline tags are dropped */
+			gchar *line = g_strstrip(g_strndup(text, size));
+
+			if (g_str_has_prefix(line, "<!--"))
+				r->in_comment = TRUE;
+			if (!r->in_comment)
+				insert(r, text, size);
+			if (r->in_comment && g_str_has_suffix(line, "-->"))
+				r->in_comment = FALSE;
+			g_free(line);
+		}
 		break;
 	default: insert(r, text, size); break;
 	}
@@ -1202,6 +1214,28 @@ void mdpreview_apply_font(void)
 
 static void cb_preview_mapped(GtkWidget *view);
 
+/* Over a link the pointer is a hand, as in a browser: it is followed on a click. */
+static gboolean cb_preview_motion(GtkWidget *view, GdkEventMotion *event)
+{
+	static gboolean over;
+	GtkTextIter iter;
+	gint x, y;
+	gboolean link;
+
+	gtk_text_view_window_to_buffer_coords(GTK_TEXT_VIEW(view), GTK_TEXT_WINDOW_TEXT, event->x, event->y, &x, &y);
+	link = gtk_text_view_get_iter_at_location(GTK_TEXT_VIEW(view), &iter, x, y)
+		&& gtk_text_iter_has_tag(&iter, gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(pbuf), "link"));
+	if (link != over) {
+		GdkCursor *cursor = gdk_cursor_new_from_name(gtk_widget_get_display(view), link ? "pointer" : "text");
+
+		gdk_window_set_cursor(gtk_text_view_get_window(GTK_TEXT_VIEW(view), GTK_TEXT_WINDOW_TEXT), cursor);
+		if (cursor)
+			g_object_unref(cursor);
+		over = link;
+	}
+	return FALSE;
+}
+
 /* Builds the hidden preview next to the editor's scrolled window. */
 GtkWidget *mdpreview_create(void)
 {
@@ -1219,6 +1253,7 @@ GtkWidget *mdpreview_create(void)
 	g_signal_connect(G_OBJECT(gtk_text_buffer_get_tag_table(pbuf)), "tag-added", G_CALLBACK(cb_tag_added), NULL);
 	g_signal_connect(G_OBJECT(preview_view), "size-allocate", G_CALLBACK(cb_size_allocate), NULL);
 	g_signal_connect(G_OBJECT(preview_view), "button-release-event", G_CALLBACK(cb_preview_click), NULL);
+	g_signal_connect(G_OBJECT(preview_view), "motion-notify-event", G_CALLBACK(cb_preview_motion), NULL);
 	positions = g_array_new(FALSE, FALSE, sizeof(Position));
 
 	preview_sw = gtk_scrolled_window_new(NULL, NULL);
