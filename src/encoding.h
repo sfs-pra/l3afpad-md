@@ -42,6 +42,7 @@ guint get_encoding_code(void);
 EncArray *get_encoding_items(guint code);
 const gchar *get_default_charset(void);
 gint detect_line_ending(const gchar *text);
+const gchar *check_cyrillic_charset(const gchar *text, const gchar *guess);
 void convert_line_ending_to_lf(gchar *text);
 void convert_line_ending(gchar **text, gint retcode);
 #ifdef HAVE_CONFIG_H

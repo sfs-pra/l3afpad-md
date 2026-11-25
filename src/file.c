@@ -139,7 +139,7 @@ gint file_open_real(GtkWidget *view, FileInfo *fi)
 		uchardet_reset(det);
 		uchardet_handle_data(det, contents, strlen(contents));
 		uchardet_data_end(det);
-		charset = g_strdup(uchardet_get_charset(det));
+		charset = g_strdup(check_cyrillic_charset(contents, uchardet_get_charset(det)));
 		uchardet_delete(det);
 #else
 		charset = detect_charset(contents);

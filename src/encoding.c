@@ -202,6 +202,54 @@ void convert_line_ending(gchar **text, gint retcode)
 	}
 }
 
+/* How much `text` (raw bytes) looks like Russian etc. when read as `charset`: Cyrillic letters
+ * count, a capital inside a word in lower case (KOI8-R read as CP1251: "пРИВЕТ") and symbols
+ * where letters are expected (CP1251 read as MacCyrillic) count against. */
+static gint cyrillic_score(const gchar *text, const gchar *charset)
+{
+	gchar *s = g_convert(text, -1, "UTF-8", charset, NULL, NULL, NULL);
+	gunichar prev = 0;
+	gint score = 0;
+
+	if (!s)
+		return G_MININT;
+	for (const gchar *p = s; *p; p = g_utf8_next_char(p)) {
+		gunichar c = g_utf8_get_char(p);
+
+		if (c >= 0x400 && c <= 0x4FF) {
+			score++;
+			if (g_unichar_isupper(c) && g_unichar_islower(prev))
+				score -= 10;
+		} else if (c >= 0x80 && !g_unichar_isspace(c))
+			score -= 5;
+		prev = c;
+	}
+	g_free(s);
+	return score;
+}
+
+/* uchardet takes short CP1251 texts for MacCyrillic now and then (and the like): among the
+ * single-byte Cyrillic charsets, the one in which the text reads best. Others are kept. */
+const gchar *check_cyrillic_charset(const gchar *text, const gchar *guess)
+{
+	static const gchar *cyrillic[] = { "WINDOWS-1251", "KOI8-R", "MAC-CYRILLIC", "IBM866", "ISO-8859-5", NULL };
+	const gchar *best = guess;
+	gint best_score;
+
+	if (!guess || !(g_ascii_strcasecmp(guess, "CP1251") == 0 || g_strv_contains(cyrillic, guess)
+	    || g_ascii_strcasecmp(guess, "x-mac-cyrillic") == 0 || g_ascii_strcasecmp(guess, "KOI8-U") == 0))
+		return guess;
+	best_score = cyrillic_score(text, guess);
+	for (gint i = 0; cyrillic[i]; i++) {
+		gint score = cyrillic_score(text, cyrillic[i]);
+		if (score > best_score) {
+			best_score = score;
+			best = cyrillic[i];
+		}
+	}
+	return best;
+}
+
 gint detect_line_ending(const gchar *text)
 {
 	while (*(text++) != '\0') {
