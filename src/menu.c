@@ -174,7 +174,7 @@ static GtkActionEntry markdown_items[] =
 	{ "MdCodeBlock", NULL, N_("Code Bl_ock"), NULL, NULL, G_CALLBACK(on_md_code_block) },
 	{ "MdRule", "list-remove", N_("Horizontal _Rule"), NULL, NULL, G_CALLBACK(on_md_rule) },
 	{ "MdToc", "accessories-dictionary", N_("Insert Table o_f Contents"), NULL, NULL, G_CALLBACK(on_md_toc) },
-	{ "MdTocRemove", NULL, N_("R_emove Table of Contents"), NULL, NULL, G_CALLBACK(on_md_toc_remove) },
+	{ "MdTocRemove", "edit-clear-all", N_("R_emove Table of Contents"), NULL, NULL, G_CALLBACK(on_md_toc_remove) },
 	{ "MdTable", "x-office-spreadsheet", N_("Insert T_able..."), NULL, NULL, G_CALLBACK(on_md_table) },
 	{ "MdAlignTable", "format-justify-fill", N_("Ali_gn Table"), "<shift><control>T", NULL, G_CALLBACK(on_md_align_table) },
 	{ "MdTableRow", NULL, N_("Add Table Ro_w"), NULL, NULL, G_CALLBACK(on_md_table_add_row) }, /* also Ctrl+Enter in a table */
@@ -220,6 +220,7 @@ static const gchar *markdown_icons[][4] = {
 	{ "MdAlignTable", "format-justify-fill", "format-justify-left", "▤" },
 	{ "MdGotoHeading", "go-jump", NULL, "§" },
 	{ "MdToc", "accessories-dictionary", "text-x-generic", "TOC" },
+	{ "MdTocRemove", "edit-clear-all", "edit-delete", "TOC×" },
 };
 
 /* `name` + "-symbolic" if the theme (or Adwaita behind it) has it, else NULL. */
@@ -265,6 +266,15 @@ void menu_set_markdown_editing(gboolean on)
 	gtk_action_set_sensitive(gtk_action_group_get_action(markdown_actions, "MdLive"), on);
 	gtk_action_set_sensitive(gtk_action_group_get_action(markdown_actions, "MdSplit"), on);
 	gtk_action_set_sensitive(gtk_action_group_get_action(markdown_actions, "MdSplitLayout"), on);
+	G_GNUC_END_IGNORE_DEPRECATIONS
+}
+
+/* Markdown -> Insert or Remove Table of Contents: only the one that applies. */
+void menu_set_toc(gboolean present)
+{
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	gtk_action_set_visible(gtk_action_group_get_action(markdown_actions, "MdToc"), !present);
+	gtk_action_set_visible(gtk_action_group_get_action(markdown_actions, "MdTocRemove"), present);
 	G_GNUC_END_IGNORE_DEPRECATIONS
 }
 
@@ -452,6 +462,7 @@ static const gchar *ui_info =
 "    <toolitem action='MdAlignTable'/>"
 "    <toolitem action='MdGotoHeading'/>"
 "    <toolitem action='MdToc'/>"
+"    <toolitem action='MdTocRemove'/>"
 "  </toolbar>"
 "</ui>";
 

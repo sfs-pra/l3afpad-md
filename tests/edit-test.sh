@@ -15,7 +15,7 @@ fi
 T=$EDIT_TEST_INNER
 k() { xdotool key --delay 60 "$@"; sleep 0.25; }
 t() { xdotool type --delay 40 -- "$1"; sleep 0.25; }
-# Markdown menu item n (Bold = 1, ... Strikethrough = 3, Bulleted List = 8, Quote = 11, Code Block = 13, Rule = 14, Table submenu = 15, its first item Insert Table)
+# Markdown menu item n (Bold = 1, ... Strikethrough = 3, Bulleted List = 8, Quote = 11, Code Block = 13, Rule = 14, Insert or Remove Table of Contents = 15, Table submenu = 16, its first item Insert Table)
 fmt() { k F10 Right Right Right Right; i=0; while [ $i -lt "$1" ]; do k Down; i=$((i + 1)); done; k Return; }
 line() { k Home shift+End; }
 
@@ -44,7 +44,7 @@ t "site"; k ctrl+shift+Left; k ctrl+k; t "https://e.org"; k End; k Return
 t "echo hi"; line; fmt 13; k ctrl+End; k Return
 t "end"; fmt 14
 # insert table: 3 columns x 2 rows by default
-k ctrl+End; k Return; k Return; fmt 15; k Return; sleep 0.5; k Return; sleep 0.5
+k ctrl+End; k Return; k Return; fmt 16; k Return; sleep 0.5; k Return; sleep 0.5
 k ctrl+s; sleep 0.5; k ctrl+q; sleep 0.5
 
 # the Markdown shortcuts change nothing in another kind of file

@@ -26,6 +26,7 @@ void menu_sensitivity_from_selection_bound(gboolean is_bound_exist);
 void menu_sensitivity_from_clipboard(void);
 void menu_set_markdown_sensitive(gboolean sensitive);
 void menu_set_markdown_editing(gboolean on);
+void menu_set_toc(gboolean present);
 void menu_set_language(gint lang);
 GtkUIManager *create_menu_bar(GtkWidget *window);
 

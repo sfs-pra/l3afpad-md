@@ -1537,9 +1537,41 @@ static gboolean cb_outline_refresh(gpointer data)
 	return G_SOURCE_REMOVE;
 }
 
+/* Insert or Remove Table of Contents, whichever applies: is there a <!-- toc --> line? */
+static guint toc_id;
+
+static gboolean cb_toc_actions(gpointer data)
+{
+	GtkTextIter start, found;
+	gboolean present = FALSE;
+
+	(void)data;
+	toc_id = 0;
+	gtk_text_buffer_get_start_iter(BUFFER, &start);
+	while (!present && gtk_text_iter_forward_search(&start, TOC_START, GTK_TEXT_SEARCH_TEXT_ONLY, &found, &start, NULL)) {
+		GtkTextIter line = found;
+		gchar *before;
+
+		gtk_text_iter_set_line_offset(&line, 0);
+		before = gtk_text_buffer_get_text(BUFFER, &line, &found, FALSE);
+		present = !*g_strstrip(before); /* at the start of its line, as the commands look for it */
+		g_free(before);
+	}
+	menu_set_toc(present);
+	return G_SOURCE_REMOVE;
+}
+
+static void toc_actions_later(void)
+{
+	if (toc_id)
+		g_source_remove(toc_id);
+	toc_id = g_timeout_add(300, cb_toc_actions, NULL);
+}
+
 static void cb_outline_changed(GtkTextBuffer *buffer)
 {
 	(void)buffer;
+	toc_actions_later();
 	if (gtk_widget_get_visible(outline_sw)) {
 		if (outline_id)
 			g_source_remove(outline_id);
@@ -1625,6 +1657,7 @@ void mdtools_set_filename(const gchar *filename)
 		return;
 	}
 	active = markdown;
+	cb_toc_actions(NULL);
 	menu_set_markdown_sensitive(active);
 	mdpreview_set_active(active);
 	mdlive_set_active(active);

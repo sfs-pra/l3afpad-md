@@ -183,6 +183,47 @@ static void add_heading_ids(GString *html)
 	g_hash_table_destroy(used);
 }
 
+/* The links and pictures of the page (href="..", src=".."):
+ * - "#anchor" spelled out as the heading ids are (md4c writes %D1%80.. for "р", which some
+ *   browsers, Pale Moon for one, do not match with id="р..");
+ * - relative ones made absolute from `base_dir` if given: a <base> would also send "#anchor"
+ *   to that directory instead of this page. */
+static void fix_urls(GString *html, const gchar *base_dir)
+{
+	gchar *base = base_dir ? g_filename_to_uri(base_dir, NULL, NULL) : NULL;
+	gchar *body = strstr(html->str, "<body");
+	gsize at = body ? body - html->str : 0;
+
+	while (at < html->len) {
+		gchar *href = strstr(html->str + at, "href=\""), *src = strstr(html->str + at, "src=\"");
+		gchar *attr = href && (!src || href < src) ? href : src, *value, *end, *old, *new = NULL;
+
+		if (!attr || !(end = strchr(value = strchr(attr, '"') + 1, '"')))
+			break;
+		old = g_strndup(value, end - value);
+		if (*old == '#') {
+			gchar *decoded = g_uri_unescape_string(old, NULL);
+			if (decoded && g_utf8_validate(decoded, -1, NULL))
+				new = g_markup_escape_text(decoded, -1);
+			g_free(decoded);
+		} else if (base && *old && *old != '/' && *old != '?' && !strstr(old, "://")
+		           && !g_str_has_prefix(old, "mailto:") && !g_str_has_prefix(old, "data:")) {
+			new = g_strconcat(base, "/", old, NULL);
+		}
+		at = end - html->str + 1;
+		if (new) {
+			gsize from = value - html->str;
+
+			g_string_erase(html, from, end - value);
+			g_string_insert(html, from, new);
+			at = from + strlen(new) + 1;
+		}
+		g_free(new);
+		g_free(old);
+	}
+	g_free(base);
+}
+
 /* Markdown `text` as an HTML page titled `name`; relative links and images are taken from
  * `base_dir` if given. */
 static gchar *page_html(const gchar *text, const gchar *name, const gchar *base_dir)
@@ -197,20 +238,13 @@ static gchar *page_html(const gchar *text, const gchar *name, const gchar *base_
 	if (g_str_has_prefix(md, "---\n") && (fm_end = strstr(md + 4, "\n---")) && (!fm_end[4] || fm_end[4] == '\n'))
 		md = fm_end + 4; /* front matter is metadata, not text */
 	g_string_append_printf(out, "<title>%s</title>\n", title);
-	if (base_dir) {
-		gchar *uri = g_filename_to_uri(base_dir, NULL, NULL);
-		gchar *href = uri ? g_markup_escape_text(uri, -1) : NULL;
-		if (href)
-			g_string_append_printf(out, "<base href=\"%s/\">\n", href);
-		g_free(href);
-		g_free(uri);
-	}
 	g_string_append_printf(out, "<style>\n%s%s</style>\n</head>\n<body class=\"markdown-body\">\n",
 		github_css, page_css);
 	md_html(md, strlen(md), append, out,
 		MD_DIALECT_GITHUB | MD_FLAG_HIGHLIGHT | MD_FLAG_LATEXMATHSPANS | MD_FLAG_WIKILINKS, 0);
 	highlight_code(out);
 	add_heading_ids(out);
+	fix_urls(out, base_dir);
 	g_string_append(out, "</body>\n</html>\n");
 	g_free(title);
 	return g_string_free(out, FALSE);
