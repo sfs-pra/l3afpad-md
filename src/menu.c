@@ -67,6 +67,7 @@ static GtkToggleActionEntry toggle_entries[] =
 	{ "LineNumbers", NULL, N_("_Line Numbers"), NULL, NULL, G_CALLBACK (on_option_line_numbers), FALSE },
 	{ "SyntaxHighlight", NULL, N_("S_yntax Highlight"), NULL, NULL, G_CALLBACK (on_option_syntax_highlight), FALSE },
 	{ "AutoIndent", NULL, N_("_Auto Indent"), NULL, NULL, G_CALLBACK (on_option_auto_indent), FALSE },
+	{ "TrimSpaces", NULL, N_("_Trim Trailing Spaces on Save"), NULL, NULL, NULL, FALSE }, /* read on saving */
 	{ "AutoSave", NULL, N_("Auto Save"), NULL, NULL, G_CALLBACK (on_option_auto_save), FALSE },
 	{ "AutoSaveSameDir", NULL, N_("Auto Save Same Dir"), NULL, NULL, G_CALLBACK (on_option_auto_save_same_dir), FALSE },
 	{ "SaveOnFocus", NULL, N_("Auto _save on lost focus"), NULL, NULL, G_CALLBACK (on_option_focus_save), FALSE },
@@ -93,6 +94,8 @@ static GtkRadioActionEntry language_entries[] =
 	{ "LangYaml", NULL, "YAML", NULL, NULL, HL_LANG_YAML },
 	{ "LangIni", NULL, "INI", NULL, NULL, HL_LANG_INI },
 	{ "LangMarkdown", NULL, "Markdown", NULL, NULL, HL_LANG_MARKDOWN },
+	{ "LangDiff", NULL, "Diff", NULL, NULL, HL_LANG_DIFF },
+	{ "LangMake", NULL, "Makefile", NULL, NULL, HL_LANG_MAKE },
 };
 static GtkActionEntry language_menu = { "Language", NULL, NULL, NULL, N_("Highlighting language"), NULL }; /* labeled by menu_set_language() */
 static GtkActionGroup *language_actions;
@@ -350,6 +353,7 @@ static const gchar *ui_info =
 "    </menu>"
 "    <menu action='Options'>"
 "      <menuitem action='AutoIndent'/>"
+"      <menuitem action='TrimSpaces'/>"
 "      <separator/>"
 "      <menuitem action='AutoSave'/>"
 "      <menuitem action='AutoSaveSameDir'/>"
@@ -372,6 +376,8 @@ static const gchar *ui_info =
 "      <menuitem action='LangYaml'/>"
 "      <menuitem action='LangIni'/>"
 "      <menuitem action='LangMarkdown'/>"
+"      <menuitem action='LangDiff'/>"
+"      <menuitem action='LangMake'/>"
 "    </menu>"
 "  </menubar>"
 "  <toolbar name='MdToolbar'>"

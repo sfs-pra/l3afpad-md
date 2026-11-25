@@ -120,10 +120,52 @@ void on_file_open_recent(gpointer data)
 	}
 }
 
+/* Options -> Trim Trailing Spaces on Save. Not in diffs, where " " is an empty context line,
+ * nor two or more spaces after text in Markdown, which are a line break. */
+static void trim_trailing_spaces(const gchar *filename)
+{
+	GtkTextBuffer *buffer = pub->mw->buffer;
+	hl_lang lang = filename ? hl_lang_from_filename(filename) : HL_LANG_NONE;
+	gint line;
+
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	if (!gtk_toggle_action_get_active(GTK_TOGGLE_ACTION(
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/TrimSpaces"))))
+		return;
+	G_GNUC_END_IGNORE_DEPRECATIONS
+	if (lang == HL_LANG_NONE)
+		lang = syntax_get_language();
+	if (lang == HL_LANG_DIFF)
+		return;
+	gtk_text_buffer_begin_user_action(buffer);
+	for (line = 0; line < gtk_text_buffer_get_line_count(buffer); line++) {
+		GtkTextIter start, end, prev;
+		gint n;
+
+		gtk_text_buffer_get_iter_at_line(buffer, &end, line);
+		if (!gtk_text_iter_ends_line(&end))
+			gtk_text_iter_forward_to_line_end(&end);
+		start = end;
+		while (!gtk_text_iter_starts_line(&start)) {
+			prev = start;
+			gtk_text_iter_backward_char(&prev);
+			if (gtk_text_iter_get_char(&prev) != ' ' && gtk_text_iter_get_char(&prev) != '\t')
+				break;
+			start = prev;
+		}
+		n = gtk_text_iter_get_line_offset(&end) - gtk_text_iter_get_line_offset(&start);
+		if (n > 0 && !(lang == HL_LANG_MARKDOWN && n >= 2 && !gtk_text_iter_starts_line(&start)))
+			gtk_text_buffer_delete(buffer, &start, &end);
+	}
+	gtk_text_buffer_end_user_action(buffer);
+}
+
 gint on_file_save(void)
 {
 	if (pub->fi->filename == NULL || !check_file_writable(pub->fi->filename))
 		return on_file_save_as();
+
+	trim_trailing_spaces(pub->fi->filename);
 
 	if (file_save_real(pub->mw->view, pub->fi))
 		return -1;
@@ -139,6 +181,7 @@ gint on_file_save_as(void)
 	FileInfo *fi = get_fileinfo_from_selector(pub->fi, SAVE);
 	if (!fi)
 		return -1;
+	trim_trailing_spaces(fi->filename);
 
 	if (file_save_real(pub->mw->view, fi)) {
 		g_free(fi);

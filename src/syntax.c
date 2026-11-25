@@ -234,8 +234,19 @@ static void apply_palette(void)
 			mc[HL_NAME] = "#ffff55";       /* keys and sections are yellow */
 		if (lang == HL_LANG_JSON)
 			mc[HL_NAME] = "#00aa00";       /* keys are strings */
-		if (lang != HL_LANG_SH && lang != HL_LANG_MARKDOWN)
+		if (lang != HL_LANG_SH && lang != HL_LANG_MARKDOWN && lang != HL_LANG_DIFF)
 			mc[HL_FUNCTION] = NULL;        /* only shell commands are colored */
+		if (lang == HL_LANG_DIFF) {        /* as mc's diff.syntax */
+			mc[HL_KEYWORD] = "#ff55ff";    /* file headers */
+			mc[HL_FUNCTION] = "#55ffff";   /* hunks */
+			mc[HL_STRING] = "#55ff55";     /* added */
+			mc[HL_NAME] = "#ff5555";       /* removed */
+			mc[HL_NUMBER] = mc[HL_COMMENT] = "#ffff55"; /* changed, notes */
+		}
+		if (lang == HL_LANG_MAKE) {        /* as mc's makefile.syntax */
+			mc[HL_KEYWORD] = "#aa00aa";    /* directives */
+			mc[HL_NAME] = "#ffff55";       /* variables */
+		}
 		if (lang == HL_LANG_MARKDOWN) {    /* as mc's markdown.syntax */
 			mc[HL_KEYWORD] = "#ff5555";    /* headings */
 			mc[HL_STRING] = "#00aaaa";     /* code */

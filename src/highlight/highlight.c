@@ -210,6 +210,137 @@ static void md_inline(const char *line, size_t len, size_t i, int *state, out_t 
     }
 }
 
+static int starts(const char *line, size_t len, const char *prefix) {
+    const size_t n = strlen(prefix);
+    return len >= n && memcmp(line, prefix, n) == 0;
+}
+
+/* Unified, context and normal diffs and git patches: file headers = keyword, hunks = function,
+ * added lines = string, removed = name, changed (context diffs) = number, notes = comment. */
+static void diff_line(const char *line, size_t len, out_t *out) {
+    static const char *const headers[] = {"diff ", "index ", "Index: ", "--- ", "+++ ", "*** ", "===",
+        "new file mode", "deleted file mode", "old mode", "new mode", "similarity index", "rename from",
+        "rename to", NULL};
+    static const char *const notes[] = {"\\ ", "Only in ", "Binary files ", "Files ", "Common subdirectories", NULL};
+    const char *const *p;
+    if (starts(line, len, "@@")) { /* "@@ -1,4 +1,5 @@ function": the ranges only */
+        const size_t end = find(line, len, 2, "@@");
+        emit(out, 0, end < len ? end + 2 : len, HL_FUNCTION);
+        return;
+    }
+    if (starts(line, len, "***************")) {
+        emit(out, 0, len, HL_FUNCTION);
+        return;
+    }
+    for (p = headers; *p; ++p) {
+        if (starts(line, len, *p)) {
+            emit(out, 0, len, HL_KEYWORD);
+            return;
+        }
+    }
+    for (p = notes; *p; ++p) {
+        if (starts(line, len, *p)) {
+            emit(out, 0, len, HL_COMMENT);
+            return;
+        }
+    }
+    if (len && (line[0] == '+' || line[0] == '>')) emit(out, 0, len, HL_STRING);
+    else if (len && (line[0] == '-' || line[0] == '<')) emit(out, 0, len, HL_NAME);
+    else if (len && line[0] == '!') emit(out, 0, len, HL_NUMBER);
+}
+
+static const char *const make_words[] = {
+    "include", "-include", "sinclude", "ifeq", "ifneq", "ifdef", "ifndef", "else", "endif", "define",
+    "endef", "export", "unexport", "override", "undefine", "private", "vpath", NULL};
+
+/* End of the make variable at `i`: $(...) and ${...} (nested), $@, $<, $$ and other single
+ * characters. `i` if there is none. */
+static size_t make_var_end(const char *line, size_t len, size_t i) {
+    if (line[i] != '$' || i + 1 >= len || line[i + 1] == ' ' || line[i + 1] == '\t') return i;
+    if (line[i + 1] == '(' || line[i + 1] == '{') {
+        const char open = line[i + 1], close = open == '(' ? ')' : '}';
+        int depth = 0;
+        for (size_t j = i + 1; j < len; ++j) {
+            if (line[j] == open) ++depth;
+            else if (line[j] == close && --depth == 0) return j + 1;
+        }
+        return len;
+    }
+    return i + 2;
+}
+
+/* Variables and comments from `i` on; in recipes also strings, and "#" only as a word. */
+static void make_rest(const char *line, size_t len, size_t i, int recipe, out_t *out) {
+    while (i < len) {
+        const char c = line[i];
+        size_t end;
+        if (c == '\\' && i + 1 < len) { /* \# is no comment, \$ no variable */
+            i += 2;
+            continue;
+        }
+        if (c == '#' && (!recipe || line[i - 1] == ' ' || line[i - 1] == '\t')) {
+            emit(out, i, len, HL_COMMENT);
+            return;
+        }
+        if ((end = make_var_end(line, len, i)) > i) {
+            emit(out, i, end, HL_NAME);
+            i = end;
+            continue;
+        }
+        if (recipe && (c == '"' || c == '\'')) {
+            end = string_end(line, len, i, c, c == '"');
+            emit(out, i, end, HL_STRING);
+            i = end;
+            continue;
+        }
+        ++i;
+    }
+}
+
+/* Makefiles: directives and special targets = keyword, variables (assigned and used) = name,
+ * targets and the command of a recipe line = function. */
+static void make_line(const char *line, size_t len, out_t *out) {
+    size_t i, end, j;
+    if (len && line[0] == '\t') { /* a recipe line: a shell command after @ - + */
+        for (i = 1; i < len && (line[i] == '@' || line[i] == '-' || line[i] == '+'); ++i) {}
+        i = skip_space(line, len, i);
+        for (end = i; end < len && !strchr(" \t;|&()<>`\"'$#", line[end]); ++end) {}
+        emit(out, i, end, HL_FUNCTION);
+        make_rest(line, len, end, 1, out);
+        return;
+    }
+    i = skip_space(line, len, 0);
+    for (;;) { /* directives; "export X = 1" goes on to the assignment */
+        for (end = i; end < len && (is_ident(line[end]) || line[end] == '-'); ++end) {}
+        if (end == i || !is_keyword(make_words, line + i, end - i) || (end < len && line[end] != ' ' && line[end] != '\t' && line[end] != '(')) break;
+        emit(out, i, end, HL_KEYWORD);
+        i = skip_space(line, len, end);
+    }
+    /* "NAME = value" (also := ::= ?= += !=) or "targets: prerequisites", whichever comes first */
+    for (j = i; j < len && line[j] != '#'; ++j) {
+        if ((end = make_var_end(line, len, j)) > j) {
+            j = end - 1;
+            continue;
+        }
+        if (line[j] == '=' || (line[j] == ':' && (starts(line + j, len - j, ":=") || starts(line + j, len - j, "::=")))
+            || ((line[j] == '?' || line[j] == '+' || line[j] == '!') && j + 1 < len && line[j + 1] == '=')) {
+            for (end = j; end > i && (line[end - 1] == ' ' || line[end - 1] == '\t'); --end) {}
+            if (!memchr(line + i, '$', end - i)) emit(out, i, end, HL_NAME);
+            else make_rest(line, end, i, 0, out);
+            make_rest(line, len, j + 1, 0, out);
+            return;
+        }
+        if (line[j] == ':') {
+            for (end = j; end > i && (line[end - 1] == ' ' || line[end - 1] == '\t'); --end) {}
+            if (memchr(line + i, '$', end - i)) make_rest(line, end, i, 0, out);
+            else emit(out, i, end, line[i] == '.' && i + 1 < len && isupper((unsigned char)line[i + 1]) ? HL_KEYWORD : HL_FUNCTION);
+            make_rest(line, len, j + 1, 0, out);
+            return;
+        }
+    }
+    make_rest(line, len, i, 0, out);
+}
+
 /* Markdown, one line: block markers first, then the spans. */
 static void md_line(const char *line, size_t len, int *state, out_t *out) {
     size_t s = 0, i, j;
@@ -308,6 +439,14 @@ size_t hl_line(hl_lang lang, const char *line, size_t len, int *state, hl_span *
     }
     if (lang == HL_LANG_MARKDOWN) {
         md_line(line, len, state, &out);
+        return out.count;
+    }
+    if (lang == HL_LANG_DIFF) {
+        diff_line(line, len, &out);
+        return out.count;
+    }
+    if (lang == HL_LANG_MAKE) {
+        make_line(line, len, &out);
         return out.count;
     }
 
@@ -500,6 +639,8 @@ hl_lang hl_lang_from_name(const char *name) {
         {"desktop", HL_LANG_INI}, {"service", HL_LANG_INI}, {"properties", HL_LANG_INI},
         {"md", HL_LANG_MARKDOWN}, {"markdown", HL_LANG_MARKDOWN}, {"mkd", HL_LANG_MARKDOWN},
         {"mdown", HL_LANG_MARKDOWN},
+        {"diff", HL_LANG_DIFF}, {"patch", HL_LANG_DIFF}, {"rej", HL_LANG_DIFF}, {"udiff", HL_LANG_DIFF},
+        {"make", HL_LANG_MAKE}, {"makefile", HL_LANG_MAKE}, {"mk", HL_LANG_MAKE}, {"mak", HL_LANG_MAKE},
     };
     if (!name) return HL_LANG_NONE;
     size_t len = 0;
@@ -515,5 +656,8 @@ hl_lang hl_lang_from_filename(const char *path) {
     const char *slash = strrchr(path, '/');
     const char *base = slash ? slash + 1 : path;
     const char *dot = strrchr(base, '.');
+    /* Makefile, makefile, GNUmakefile, Makefile.am, Makefile.in, Kbuild */
+    if (!strncmp(base, "Makefile", 8) || !strncmp(base, "makefile", 8) || !strncmp(base, "GNUmakefile", 11)
+        || !strcmp(base, "Kbuild")) return HL_LANG_MAKE;
     return dot ? hl_lang_from_name(dot + 1) : HL_LANG_NONE;
 }

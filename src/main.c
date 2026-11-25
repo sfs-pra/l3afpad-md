@@ -48,6 +48,7 @@ typedef struct {
 	gboolean mdoutline;              /* View -> Outline */
 	gboolean mdlive;                 /* View -> Formatted Editing */
 	gchar *mdfont;                   /* View -> Markdown Font, "" for the default */
+	gboolean trimspaces;             /* Options -> Trim Trailing Spaces on Save */
 } Conf;
 
 static void load_config_file(Conf *conf)
@@ -112,6 +113,8 @@ static void load_config_file(Conf *conf)
 				g_free(conf->mdfont);
 				conf->mdfont = g_strdup(g_strchomp(buf));
 			}
+			if (fgets(buf, sizeof(buf), fp))
+				conf->trimspaces = atoi(buf);
 		}
 		g_strfreev(num);
 	}
@@ -127,7 +130,7 @@ void save_config_file(void)
 	gchar *fontname;
 	gboolean wordwrap, linenumbers, autoindent, autosave, autosavesamedir, focussave, syntaxhighlight;
 	gint mccolors;
-	gboolean mdsplit, mdsplitbelow, mdoutline, mdlive;
+	gboolean mdsplit, mdsplitbelow, mdoutline, mdlive, trimspaces;
 
 	gtk_window_get_size(GTK_WINDOW(pub->mw->window), &width, &height);
 	fontname = g_strdup(font_get_editor()); /* not the one Formatted Editing shows */
@@ -156,6 +159,8 @@ void save_config_file(void)
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdOutline")));
 	mdlive = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdLive")));
+	trimspaces = gtk_toggle_action_get_active(
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/TrimSpaces")));
 	mdsplitbelow = gtk_radio_action_get_current_value(
 		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdSplitLayout/MdSplitRight")));
 	tabwidth = get_current_tab_width();
@@ -203,6 +208,7 @@ void save_config_file(void)
 	fprintf(fp, "%d\n", mdoutline);
 	fprintf(fp, "%d\n", mdlive);
 	fprintf(fp, "%s\n", font_get_markdown());
+	fprintf(fp, "%d\n", trimspaces);
 	fclose(fp);
 
 	g_free(fontname);
@@ -394,6 +400,9 @@ gint main(gint argc, gchar **argv)
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(
 		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Options/SaveOnFocus")),
 		conf->focussave);
+	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(
+		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Options/TrimSpaces")),
+		conf->trimspaces);
 
 	gtk_widget_show_all(pub->mw->window);
 	g_free(conf->fontname);

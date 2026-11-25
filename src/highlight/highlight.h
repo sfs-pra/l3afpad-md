@@ -3,7 +3,8 @@
  * highlight: a small syntax highlighter for one line at a time. C99, no dependencies.
  *
  * Finds keywords, strings, comments, numbers, names (keys, shell variables, sections) and
- * commands/functions in sh, C/C++, Python, JavaScript, JSON, YAML, INI and Markdown. It only
+ * commands/functions in sh, C/C++, Python, JavaScript, JSON, YAML, INI, Markdown, diff and
+ * Makefiles. It only
  * reports spans; the caller decides
  * how they look: TermMark turns them into ANSI colors, an editor can turn them into text tags
  * (for example GtkTextTag in l3afpad).
@@ -37,8 +38,10 @@ typedef enum {
     HL_LANG_JSON,
     HL_LANG_YAML,
     HL_LANG_INI,    /* also .conf, .desktop, TOML */
-    HL_LANG_MARKDOWN /* headings = keyword, code = string, emphasis = name, links = function
+    HL_LANG_MARKDOWN, /* headings = keyword, code = string, emphasis = name, links = function
                         (their URL = comment), list/quote/table markers = number */
+    HL_LANG_DIFF,   /* file headers = keyword, hunks = function, added = string, removed = name */
+    HL_LANG_MAKE    /* directives = keyword, variables = name, targets and recipe commands = function */
 } hl_lang;
 
 typedef enum {
@@ -60,7 +63,8 @@ typedef struct {
  * case-insensitive; text after the first space is ignored. HL_LANG_NONE if unknown. */
 hl_lang hl_lang_from_name(const char *name);
 
-/* Language from a file name by its extension ("x.c", "conf.ini", ".bashrc"). */
+/* Language from a file name by its extension ("x.c", "conf.ini", ".bashrc"), and Makefiles
+ * by name ("Makefile", "Makefile.am", "GNUmakefile", "Kbuild"). */
 hl_lang hl_lang_from_filename(const char *path);
 
 /* Highlights `line` (`len` bytes, without the newline). Writes at most `max_spans` spans in

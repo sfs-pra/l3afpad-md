@@ -53,9 +53,12 @@ Features
   * Drag and Drop
   * Printing
   * Syntax highlighting by file extension (or "#!" line) for sh, C/C++,
-    Python, JavaScript/TypeScript, JSON, YAML, INI/.conf/.desktop and Markdown;
-    colors follow a light or dark GTK theme; View -> Syntax Highlight
-    turns it off
+    Python, JavaScript/TypeScript, JSON, YAML, INI/.conf/.desktop, Markdown,
+    diff/patch and Makefiles; colors follow a light or dark GTK theme;
+    the language menu at the right of the menu bar shows and changes the
+    language; View -> Syntax Highlight turns it off
+  * Options -> Trim Trailing Spaces on Save (off by default; not in diffs,
+    nor Markdown line breaks)
   * View -> Midnight Commander Colors: the text area and the Markdown
     preview in mcedit's colors (default skin: blue, or darkfar: black;
     mc syntax colors), whatever the GTK theme

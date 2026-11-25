@@ -852,6 +852,9 @@ msgstr "Язык подсветки"
 msgid "Plain Text"
 msgstr "Текст"
 
+msgid "_Trim Trailing Spaces on Save"
+msgstr "_Удалять пробелы в конце строк при сохранении"
+
 #~ msgid "_Preview"
 #~ msgstr "_Просмотр"
 
