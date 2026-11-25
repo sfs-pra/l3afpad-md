@@ -8,6 +8,7 @@
  */
 
 #include <string.h>
+#include <fontconfig/fontconfig.h>
 #include "emojipicker.h"
 #include "emojisymbols.h"
 
@@ -189,6 +190,100 @@ static gint label_width(GtkWidget *label, gboolean *drawable)
 
 static void show_tones(Picker *p, GtkWidget *child);
 
+/* "Also in", "and N more": the desktop's language among a few, else English. */
+static const gchar *also_text(gint which)
+{
+	static const gchar *texts[][3] = {
+		{ "ru", "Есть также в:", "и ещё %d" },
+		{ "uk", "Є також у:", "і ще %d" },
+		{ "be", "Ёсць таксама ў:", "і яшчэ %d" },
+		{ "", "Also in:", "and %d more" },
+	};
+	const gchar *lang = pango_language_to_string(gtk_get_default_language());
+	guint i;
+
+	for (i = 0; !g_str_has_prefix(lang, texts[i][0]); i++);
+	return texts[i][which + 1];
+}
+
+#define ALSO_MAX 5
+
+static gint compare_names(gconstpointer a, gconstpointer b)
+{
+	return g_utf8_collate(*(const gchar **)a, *(const gchar **)b);
+}
+
+/* Other installed font families that have every character of `text` (but joiners and
+ * variation selectors), not those in `used`; NULL if none. Asked of fontconfig. */
+static gchar *other_fonts(const gchar *text, const gchar *used)
+{
+	FcCharSet *chars = FcCharSetCreate();
+	FcPattern *pattern = FcPatternCreate();
+	FcObjectSet *os = FcObjectSetBuild(FC_FAMILY, NULL);
+	FcFontSet *set;
+	GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
+	gchar **drawing = g_strsplit(used, ", ", -1);
+	GString *s = NULL;
+	const gchar *c;
+	gint i;
+
+	for (c = text; *c; c = g_utf8_next_char(c)) {
+		gunichar u = g_utf8_get_char(c);
+
+		if (u != 0x200D && u != 0xFE0E && u != 0xFE0F)
+			FcCharSetAddChar(chars, u);
+	}
+	FcPatternAddCharSet(pattern, FC_CHARSET, chars);
+	set = FcFontList(NULL, pattern, os);
+	for (i = 0; set && i < set->nfont; i++) {
+		FcChar8 *family;
+		guint j;
+
+		if (FcPatternGetString(set->fonts[i], FC_FAMILY, 0, &family) != FcResultMatch
+		    || g_strv_contains((const gchar * const *)drawing, (const gchar *)family))
+			continue;
+		for (j = 0; j < names->len && strcmp(names->pdata[j], (const gchar *)family); j++);
+		if (j == names->len)
+			g_ptr_array_add(names, g_strdup((const gchar *)family));
+	}
+	g_ptr_array_sort(names, compare_names);
+	for (i = 0; i < (gint)names->len && i < ALSO_MAX; i++) {
+		s = s ? s : g_string_new(NULL);
+		g_string_append_printf(s, "%s%s", i ? ", " : "", (gchar *)names->pdata[i]);
+	}
+	if (names->len > ALSO_MAX) {
+		g_string_append_c(s, ' ');
+		g_string_append_printf(s, also_text(1), names->len - ALSO_MAX);
+	}
+	if (set)
+		FcFontSetDestroy(set);
+	FcObjectSetDestroy(os);
+	FcPatternDestroy(pattern);
+	FcCharSetDestroy(chars);
+	g_ptr_array_free(names, TRUE);
+	g_strfreev(drawing);
+	return s ? g_string_free(s, FALSE) : NULL;
+}
+
+/* Built on the first hover only: asking fontconfig for all 2000 would slow the opening. */
+static gboolean on_query_tooltip(GtkWidget *label, gint x, gint y, gboolean keyboard, GtkTooltip *tooltip)
+{
+	gchar *markup = g_object_get_data(G_OBJECT(label), "tip");
+
+	if (!markup) {
+		const gchar *name = g_object_get_data(G_OBJECT(label), "tip-name");
+		const gchar *font = g_object_get_data(G_OBJECT(label), "tip-font");
+		gchar *also = other_fonts(gtk_label_get_text(GTK_LABEL(label)), font);
+
+		markup = also ? g_markup_printf_escaped("%s\n<small>%s\n%s %s</small>", name, font, also_text(0), also)
+			: g_markup_printf_escaped("%s\n<small>%s</small>", name, font);
+		g_object_set_data_full(G_OBJECT(label), "tip", markup, g_free);
+		g_free(also);
+	}
+	gtk_tooltip_set_markup(tooltip, markup);
+	return TRUE;
+}
+
 /* The fonts that draw the label: one, or several for a sequence a font lacks. */
 static gchar *label_fonts(GtkWidget *label)
 {
@@ -226,7 +321,7 @@ static GtkWidget *emoji_child(Picker *p, GVariant *codes, gunichar modifier, gbo
 	GtkWidget *label = g_object_ref_sink(gtk_label_new(text));
 	GtkWidget *child;
 	gboolean drawable;
-	gchar *words, *fonts;
+	gchar *words, *fonts;	/* fonts: kept by the label */
 
 	g_free(text);
 	label_set_zoom(label, 1.0);
@@ -234,11 +329,12 @@ static GtkWidget *emoji_child(Picker *p, GVariant *codes, gunichar modifier, gbo
 		g_object_unref(label);
 		return NULL;
 	}
+	/* the tooltip: the name, the font that draws it, and other fonts that have it (on hover) */
 	fonts = label_fonts(label);
-	text = g_markup_printf_escaped("%s\n<small>%s</small>", name, fonts); /* the name, and which font */
-	gtk_widget_set_tooltip_markup(label, text);
-	g_free(text);
-	g_free(fonts);
+	g_object_set_data_full(G_OBJECT(label), "tip-name", g_strdup(name), g_free);
+	g_object_set_data_full(G_OBJECT(label), "tip-font", fonts, g_free);
+	gtk_widget_set_has_tooltip(label, TRUE);
+	g_signal_connect(label, "query-tooltip", G_CALLBACK(on_query_tooltip), NULL);
 	label_set_zoom(label, p->zoom);
 	child = gtk_flow_box_child_new();
 	gtk_style_context_add_class(gtk_widget_get_style_context(child), "emoji");
@@ -500,11 +596,14 @@ static void set_tone(Picker *p, gunichar tone)
 
 		for (l = children; l; l = l->next) {
 			GVariant *codes = g_object_get_data(G_OBJECT(l->data), "codes");
+			GtkWidget *label = gtk_bin_get_child(GTK_BIN(l->data));
 
 			if (!has_tones(codes))
 				continue;
 			text = emoji_text(codes, tone, FALSE);
-			gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(l->data))), text);
+			gtk_label_set_text(GTK_LABEL(label), text);
+			g_object_set_data_full(G_OBJECT(label), "tip-font", label_fonts(label), g_free); /* the tone's */
+			g_object_set_data(G_OBJECT(label), "tip", NULL);
 			g_object_set_data(G_OBJECT(l->data), "modifier", GUINT_TO_POINTER(tone));
 			g_free(text);
 		}

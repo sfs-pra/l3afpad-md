@@ -12,7 +12,7 @@ AM_PROG_CC_C_O
 AC_PROG_CXX
 AC_PROG_RANLIB
 
-PKG_CHECK_MODULES(GTK, gtk+-3.0)
+PKG_CHECK_MODULES(GTK, gtk+-3.0 fontconfig)
 
 AC_ARG_ENABLE(chardetect,
 	AC_HELP_STRING([--disable-chardetect], [force to disable universalchardet feature]))
