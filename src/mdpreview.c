@@ -422,7 +422,7 @@ static void render_table(Render *r)
 /* The collected code block, colored by the highlight module. */
 static void render_code(Render *r)
 {
-	hl_lang lang = r->code_lang ? hl_lang_from_name(r->code_lang) : HL_LANG_NONE;
+	hl_lang lang = r->code_lang ? hl_lang_from_name(r->code_lang) : hl_lang_guess(r->code->str, r->code->len);
 	gchar **lines;
 	gint state = 0;
 	gsize n;
@@ -1200,10 +1200,13 @@ void mdpreview_apply_font(void)
 		update_id = g_timeout_add(100, cb_update, NULL); /* tables are measured in it */
 }
 
+static void cb_preview_mapped(GtkWidget *view);
+
 /* Builds the hidden preview next to the editor's scrolled window. */
 GtkWidget *mdpreview_create(void)
 {
 	preview_view = gtk_text_view_new();
+	g_signal_connect(preview_view, "map", G_CALLBACK(cb_preview_mapped), NULL);
 	gtk_text_view_set_editable(GTK_TEXT_VIEW(preview_view), FALSE);
 	gtk_text_view_set_cursor_visible(GTK_TEXT_VIEW(preview_view), FALSE);
 	gtk_text_view_set_wrap_mode(GTK_TEXT_VIEW(preview_view), GTK_WRAP_WORD_CHAR);
@@ -1592,12 +1595,12 @@ static void remember_divider(void)
 		split_permille = CLAMP(position * 1000 / size, 50, 950);
 }
 
-static gboolean cb_focus_preview(gpointer data)
+/* The preview alone gets the focus once it is on the screen: keys sent to a widget not yet
+ * realized are refused (with a critical). */
+static void cb_preview_mapped(GtkWidget *view)
 {
-	(void)data;
 	if (shown && replace)
-		gtk_widget_grab_focus(preview_view);
-	return G_SOURCE_REMOVE;
+		gtk_widget_grab_focus(view);
 }
 
 /* Shows the editor and the preview as the states ask; `cursor`: the preview was just asked for
@@ -1635,8 +1638,8 @@ static void update_view(gboolean cursor)
 	}
 	if (want_editor)
 		gtk_widget_grab_focus(pub->mw->view);
-	else /* once it is realized: keys sent to an unrealized widget are refused */
-		g_idle_add(cb_focus_preview, NULL);
+	else if (gtk_widget_get_mapped(preview_view))
+		gtk_widget_grab_focus(preview_view); /* else cb_preview_mapped */
 	mark_current(); /* on in the split view, off otherwise */
 }
 

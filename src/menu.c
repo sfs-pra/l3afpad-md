@@ -249,7 +249,8 @@ static GtkRadioActionEntry markdown_layouts[] =
 static GtkActionGroup *markdown_actions;
 
 /* The Markdown commands that change the text, off while the preview replaces the editor (they
- * would change it unseen); the views, Go to Heading and the export stay. */
+ * would change it unseen), and Formatted Editing and Split View; Go to Heading, the outline and
+ * the export stay. */
 void menu_set_markdown_editing(gboolean on)
 {
 	static const gchar *keep[] = { "MdGotoHeading", "MdBrowser", "MdExportHtml", NULL };
@@ -259,6 +260,10 @@ void menu_set_markdown_editing(gboolean on)
 		if (markdown_items[i].callback && !g_strv_contains(keep, markdown_items[i].name))
 			gtk_action_set_sensitive(gtk_action_group_get_action(markdown_actions, markdown_items[i].name), on);
 	gtk_action_set_sensitive(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Edit/Emoji"), on);
+	/* and the views of the editor, which is not shown */
+	gtk_action_set_sensitive(gtk_action_group_get_action(markdown_actions, "MdLive"), on);
+	gtk_action_set_sensitive(gtk_action_group_get_action(markdown_actions, "MdSplit"), on);
+	gtk_action_set_sensitive(gtk_action_group_get_action(markdown_actions, "MdSplitLayout"), on);
 	G_GNUC_END_IGNORE_DEPRECATIONS
 }
 

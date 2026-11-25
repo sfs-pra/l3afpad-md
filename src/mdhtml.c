@@ -88,27 +88,32 @@ static void append_escaped(GString *out, const gchar *text, gsize len)
 }
 
 /* md4c's <pre><code class="language-sh"> blocks colored by the highlight module, as in the
- * editor and the preview: spans of class hl-1 (keyword) .. hl-6 (function). */
+ * editor and the preview: spans of class hl-1 (keyword) .. hl-6 (function). A block that names
+ * no language is colored if it is a "$ " shell session. */
 static void highlight_code(GString *html)
 {
-	static const gchar open[] = "<pre><code class=\"language-";
+	static const gchar open[] = "<pre><code", named[] = " class=\"language-";
 	gsize at = 0;
 
 	while (at < html->len) {
-		gchar *start = strstr(html->str + at, open), *lang_end, *close;
-		hl_lang lang;
+		gchar *start = strstr(html->str + at, open), *content, *close, *code;
+		hl_lang lang = HL_LANG_NONE;
 
-		if (!start || !(lang_end = strstr(start + strlen(open), "\">")) || !(close = strstr(lang_end, "</code></pre>")))
+		if (!start || !(content = strchr(start + strlen(open), '>')) || !(close = strstr(content, "</code></pre>")))
 			break;
-		{
-			gchar *name = g_strndup(start + strlen(open), lang_end - start - strlen(open));
+		content++;
+		if (g_str_has_prefix(start + strlen(open), named)) {
+			gchar *name = g_strndup(start + strlen(open) + strlen(named), content - 2 - start - strlen(open) - strlen(named));
 			lang = hl_lang_from_name(name);
 			g_free(name);
 		}
 		at = close - html->str;
+		code = unescape(content, close - content);
+		if (start[strlen(open)] == '>')
+			lang = hl_lang_guess(code, strlen(code));
 		if (lang != HL_LANG_NONE) {
-			gsize code_at = lang_end + 2 - html->str;
-			gchar *code = unescape(lang_end + 2, close - lang_end - 2), **lines = g_strsplit(code, "\n", -1);
+			gsize code_at = content - html->str;
+			gchar **lines = g_strsplit(code, "\n", -1);
 			GString *out = g_string_new(NULL);
 			gint state = 0;
 
@@ -132,8 +137,8 @@ static void highlight_code(GString *html)
 			at = code_at + out->len;
 			g_string_free(out, TRUE);
 			g_strfreev(lines);
-			g_free(code);
 		}
+		g_free(code);
 		at += strlen("</code></pre>");
 	}
 }

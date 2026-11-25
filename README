@@ -101,7 +101,9 @@ Features
     - * _ ` ~ [ ( " < typed over selected text wrap it; an address pasted
       over selected text makes a link [text](address)
     - code blocks highlighted in the HTML export, Open in Browser and
-      --html, as in the editor (light and dark)
+      --html, as in the editor (light and dark); a block without a
+      language that starts with a "$ " prompt is a shell session: the
+      commands highlighted, their output plain
   * Help -> Quick Help (F1): tips (getting a PDF, the language menu, fonts...)
     and the keyboard shortcuts
 

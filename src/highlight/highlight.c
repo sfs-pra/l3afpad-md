@@ -427,6 +427,19 @@ static void md_line(const char *line, size_t len, int *state, out_t *out) {
 }
 
 size_t hl_line(hl_lang lang, const char *line, size_t len, int *state, hl_span *spans, size_t max_spans) {
+    if (lang == HL_LANG_CONSOLE) { /* "$ " or "# " then a command; other lines are its output */
+        size_t n = 0;
+        if (len >= 2 && (line[0] == '$' || line[0] == '#') && line[1] == ' ' && max_spans) {
+            spans[0].start = 0;
+            spans[0].length = 1;
+            spans[0].kind = HL_COMMENT;
+            n = 1 + hl_line(HL_LANG_SH, line + 2, len - 2, state, spans + 1, max_spans - 1);
+            for (size_t i = 1; i < n; ++i) spans[i].start += 2;
+        } else {
+            *state = 0;
+        }
+        return n;
+    }
     out_t out = {spans, max_spans, 0};
     size_t i = 0;
     const char *const *words = lang == HL_LANG_SH ? sh_words : lang == HL_LANG_C ? c_words
@@ -640,6 +653,8 @@ hl_lang hl_lang_from_name(const char *name) {
         {"md", HL_LANG_MARKDOWN}, {"markdown", HL_LANG_MARKDOWN}, {"mkd", HL_LANG_MARKDOWN},
         {"mdown", HL_LANG_MARKDOWN},
         {"diff", HL_LANG_DIFF}, {"patch", HL_LANG_DIFF}, {"rej", HL_LANG_DIFF}, {"udiff", HL_LANG_DIFF},
+        {"console", HL_LANG_CONSOLE}, {"shell-session", HL_LANG_CONSOLE}, {"sh-session", HL_LANG_CONSOLE},
+        {"terminal", HL_LANG_CONSOLE}, {"shellsession", HL_LANG_CONSOLE},
         {"make", HL_LANG_MAKE}, {"makefile", HL_LANG_MAKE}, {"mk", HL_LANG_MAKE}, {"mak", HL_LANG_MAKE},
     };
     if (!name) return HL_LANG_NONE;
@@ -649,6 +664,12 @@ hl_lang hl_lang_from_name(const char *name) {
         if (lower_equal(name, len, names[i].name)) return names[i].lang;
     }
     return HL_LANG_NONE;
+}
+
+hl_lang hl_lang_guess(const char *code, size_t len) {
+    size_t i = 0;
+    while (i < len && (code[i] == ' ' || code[i] == '\t' || code[i] == '\n' || code[i] == '\r')) ++i;
+    return i + 1 < len && code[i] == '$' && code[i + 1] == ' ' ? HL_LANG_CONSOLE : HL_LANG_NONE;
 }
 
 hl_lang hl_lang_from_filename(const char *path) {

@@ -284,7 +284,8 @@ static void scan_lines(Parse *p)
 			fence = s[lead];
 			fence_len = strspn(s + lead, fence == '`' ? "`" : "~");
 			info = g_strndup(s + lead + fence_len, n - lead - fence_len);
-			lang = hl_lang_from_name(g_strstrip(info));
+			lang = *g_strstrip(info) ? hl_lang_from_name(info) /* none named: a "$ " session? */
+				: hl_lang_guess(t + MIN(end + 1, p->len), p->len - MIN(end + 1, p->len));
 			hl_state = 0;
 			g_free(info);
 			add_styled(p, at, end, "live-fence");
@@ -404,12 +405,18 @@ static void create_tags(void)
 /* The code colors of the current color scheme (light, dark, mc), as the editor's. */
 static void color_code_tags(void)
 {
+	GdkRGBA fg;
+
 	for (gint kind = 1; kind <= 6; kind++) {
 		gchar name[12];
 		g_snprintf(name, sizeof name, "live-hl%d", kind);
 		g_object_set(G_OBJECT(gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(buffer()), name)),
 			"foreground", syntax_code_color(kind), NULL);
 	}
+	/* the rest of a code block in the text color, not the Markdown highlighting's code color */
+	gtk_style_context_get_color(gtk_widget_get_style_context(pub->mw->view), GTK_STATE_FLAG_NORMAL, &fg);
+	g_object_set(G_OBJECT(gtk_text_tag_table_lookup(gtk_text_buffer_get_tag_table(buffer()), "live-codeblock")),
+		"foreground-rgba", &fg, NULL);
 }
 
 static void remove_tags(void)

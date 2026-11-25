@@ -41,7 +41,9 @@ typedef enum {
     HL_LANG_MARKDOWN, /* headings = keyword, code = string, emphasis = name, links = function
                         (their URL = comment), list/quote/table markers = number */
     HL_LANG_DIFF,   /* file headers = keyword, hunks = function, added = string, removed = name */
-    HL_LANG_MAKE    /* directives = keyword, variables = name, targets and recipe commands = function */
+    HL_LANG_MAKE,   /* directives = keyword, variables = name, targets and recipe commands = function */
+    HL_LANG_CONSOLE /* a shell session: "$ command" (or "# command") lines as sh, the prompt = comment;
+                       output lines left plain */
 } hl_lang;
 
 typedef enum {
@@ -62,6 +64,10 @@ typedef struct {
 /* Language from a name such as a Markdown fence ("sh", "bash", "cpp", "py", "yml", ...),
  * case-insensitive; text after the first space is ignored. HL_LANG_NONE if unknown. */
 hl_lang hl_lang_from_name(const char *name);
+
+/* Language of a code block that names none, from its text (`len` bytes): HL_LANG_CONSOLE if
+ * its first non-blank line starts with a "$ " prompt, else HL_LANG_NONE. */
+hl_lang hl_lang_guess(const char *code, size_t len);
 
 /* Language from a file name by its extension ("x.c", "conf.ini", ".bashrc"), and Makefiles
  * by name ("Makefile", "Makefile.am", "GNUmakefile", "Kbuild"). */
