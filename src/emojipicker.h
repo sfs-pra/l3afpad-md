@@ -7,6 +7,10 @@
  *  translations, keeps the recently used ones in GTK's own setting, and needs
  *  nothing else: copy emojipicker.c and emojipicker.h into another program.
  *
+ *  Right click (or the Menu key, or a long press) on an emoji that has skin tones
+ *  shows them. Ctrl+wheel, Ctrl+plus/minus/0 and the buttons by the search zoom;
+ *  the size is kept in ~/.config/emojipicker.conf for every program using this.
+ *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
  *  the Free Software Foundation; either version 2 of the License, or
@@ -27,5 +31,9 @@ void emoji_picker_popup(GtkWidget *widget, EmojiPickedFunc func, gpointer data);
 /* Makes a GtkTextView or GtkEntry use this chooser instead of GTK's own for its
  * Ctrl+. and Ctrl+; keys, the "insert-emoji" signal and the context menu item. */
 void emoji_picker_attach(GtkWidget *widget);
+
+/* The chooser in a window of its own (not shown yet), for a program that is only
+ * that; each emoji picked is passed to func. */
+GtkWidget *emoji_picker_window_new(EmojiPickedFunc func, gpointer data);
 
 #endif /* _EMOJIPICKER_H */

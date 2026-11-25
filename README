@@ -70,7 +70,9 @@ Features
       the editor, following it and marking the cursor's block; tables and
       pictures fitted to it), Outline (Shift+Ctrl+O: a side panel of the
       headings), Markdown Font
-    - Edit: Insert Emoji (Ctrl+.)
+    - Edit: Insert Emoji (Ctrl+.), with any emoji font; a right click
+      shows the skin tones, Ctrl+wheel zooms (src/emojipicker.c, also
+      the separate emoji-picker program)
     - File: Export to HTML (Shift+Ctrl+E) and Open in Browser
       (Shift+Ctrl+B) in GitHub's style; also without a window:
       l3afpad --html FROM.md [TO.html]
