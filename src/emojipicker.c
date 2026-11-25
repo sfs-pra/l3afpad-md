@@ -28,6 +28,7 @@ typedef struct {
 	GtkWidget *target, *popover;	/* in a program's widget, or else in a window of its own */
 	GtkWidget *search, *stack, *scrolled;
 	GtkWidget *tones;		/* the skin tones of an emoji, while shown */
+	GtkWidget *hover;		/* the emoji under the pointer */
 	Section sec[N_ALL];
 	EmojiPickedFunc func;
 	gpointer data;
@@ -697,9 +698,114 @@ static gboolean on_scroll(GtkWidget *widget, GdkEventScroll *event, Picker *p)
 	return TRUE;
 }
 
-/* Ctrl+plus, Ctrl+minus, Ctrl+0 */
+/* ---- the pointer ------------------------------------------------------------------------- */
+
+/* The emoji under the pointer is marked hovered (for the CSS): flow box children are not, by
+ * themselves. As GTK's own chooser does it. */
+static gboolean on_flow_motion(GtkWidget *flow, GdkEventMotion *event, Picker *p)
+{
+	GtkWidget *child = GTK_WIDGET(gtk_flow_box_get_child_at_pos(GTK_FLOW_BOX(flow), event->x, event->y));
+
+	if (child != p->hover) {
+		if (p->hover)
+			gtk_widget_unset_state_flags(p->hover, GTK_STATE_FLAG_PRELIGHT);
+		if (child)
+			gtk_widget_set_state_flags(child, GTK_STATE_FLAG_PRELIGHT, FALSE);
+		g_set_weak_pointer(&p->hover, child); /* recent ones are rebuilt, tones go away */
+	}
+	return FALSE;
+}
+
+static gboolean on_flow_leave(GtkWidget *flow, GdkEventCrossing *event, Picker *p)
+{
+	if (p->hover && event->detail != GDK_NOTIFY_INFERIOR) {
+		gtk_widget_unset_state_flags(p->hover, GTK_STATE_FLAG_PRELIGHT);
+		g_clear_weak_pointer(&p->hover);
+	}
+	return FALSE;
+}
+
+/* ---- keyboard ---------------------------------------------------------------------------- */
+
+/* The first (or last) emoji shown in section i, NULL if it shows none. */
+static GtkWidget *edge_child(Picker *p, gint i, gboolean last)
+{
+	GList *children, *l;
+	GtkWidget *found = NULL;
+
+	if (!gtk_widget_get_visible(p->sec[i].flow))
+		return NULL;
+	children = gtk_container_get_children(GTK_CONTAINER(p->sec[i].flow));
+	for (l = children; l; l = l->next)
+		if (gtk_widget_get_child_visible(l->data)) {
+			found = l->data;
+			if (!last)
+				break;
+		}
+	g_list_free(children);
+	return found;
+}
+
+/* From section i on (step 1 or -1), focus the first emoji shown (the last going up). */
+static gboolean focus_section(Picker *p, gint i, gint step)
+{
+	for (; i >= 0 && i < (gint)N_ALL; i += step) {
+		GtkWidget *child = edge_child(p, i, step < 0);
+
+		if (child) {
+			gtk_widget_grab_focus(child);
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+/* Up or down off the edge of a section's grid: on to the next one, or back to the search. */
+static gboolean on_keynav_failed(GtkWidget *flow, GtkDirectionType direction, Picker *p)
+{
+	gint i;
+
+	for (i = 0; p->sec[i].flow != flow; i++);
+	if (direction == GTK_DIR_DOWN)
+		return focus_section(p, i + 1, 1);
+	if (direction == GTK_DIR_UP) {
+		if (!focus_section(p, i - 1, -1))
+			gtk_entry_grab_focus_without_selecting(GTK_ENTRY(p->search));
+		return TRUE;
+	}
+	return FALSE;
+}
+
+/* In the search: Down goes to the emoji; Esc empties it first, and only then closes. */
+static gboolean on_search_key_press(GtkWidget *entry, GdkEventKey *event, Picker *p)
+{
+	if (event->keyval == GDK_KEY_Down || event->keyval == GDK_KEY_KP_Down)
+		return focus_section(p, 0, 1);
+	if (event->keyval == GDK_KEY_Escape && *gtk_entry_get_text(GTK_ENTRY(entry))) {
+		gtk_entry_set_text(GTK_ENTRY(entry), "");
+		return TRUE;
+	}
+	return FALSE;
+}
+
+/* On the emoji: typing goes on in the search, Esc empties it first. Ctrl+plus, Ctrl+minus,
+ * Ctrl+0: zoom. */
 static gboolean on_key_press(GtkWidget *widget, GdkEventKey *event, Picker *p)
 {
+	GtkWidget *focus = gtk_window_get_focus(GTK_WINDOW(gtk_widget_get_toplevel(widget)));
+
+	if (event->keyval == GDK_KEY_Escape && *gtk_entry_get_text(GTK_ENTRY(p->search))) {
+		gtk_entry_set_text(GTK_ENTRY(p->search), "");
+		gtk_entry_grab_focus_without_selecting(GTK_ENTRY(p->search));
+		return TRUE;
+	}
+	if (GTK_IS_FLOW_BOX_CHILD(focus) && gtk_widget_is_ancestor(focus, widget)) {
+		if (!(event->state & (GDK_CONTROL_MASK | GDK_MOD1_MASK)) && (gdk_keyval_to_unicode(event->keyval) > ' '
+		    || event->keyval == GDK_KEY_BackSpace)) {
+			gtk_entry_grab_focus_without_selecting(GTK_ENTRY(p->search));
+			return gtk_widget_event(p->search, (GdkEvent *)event);
+		}
+	}
 	if (!(event->state & GDK_CONTROL_MASK))
 		return FALSE;
 	switch (event->keyval) {
@@ -819,6 +925,7 @@ static GtkWidget *flat_button(const gchar *icon)
 /* the widgets belong to the popover's target widget or the window, and go away with them */
 static void picker_free(Picker *p)
 {
+	g_clear_weak_pointer(&p->hover);
 	g_clear_object(&p->settings);
 	g_strfreev(p->terms);
 	if (p->english)
@@ -830,7 +937,8 @@ static void picker_free(Picker *p)
 static Picker *picker_new(GtkWidget *container)
 {
 	Picker *p = g_new0(Picker, 1);
-	GtkWidget *vbox, *top, *list, *bar, *smile;
+	GtkWidget *vbox, *top, *zoom, *list, *bar, *smile;
+	GtkCssProvider *css = gtk_css_provider_new();
 	GSettingsSchema *schema = g_settings_schema_source_lookup(g_settings_schema_source_get_default(),
 		"org.gtk.Settings.EmojiChooser", TRUE);
 	GVariant *data, *codes, *keywords;
@@ -846,6 +954,14 @@ static Picker *picker_new(GtkWidget *container)
 	conf_load(&p->zoom, &p->tone);
 	gtk_style_context_add_class(gtk_widget_get_style_context(container), "emoji-picker");
 	g_signal_connect(container, "key-press-event", G_CALLBACK(on_key_press), p);
+	/* a soft rounded highlight under the pointer and on the keyboard's emoji, whatever the theme */
+	gtk_css_provider_load_from_data(css,
+		".emoji-picker flowboxchild.emoji { border-radius: 6px; outline-style: none; }\n"
+		".emoji-picker flowboxchild.emoji:hover { background-color: alpha(@theme_selected_bg_color, 0.25); }\n"
+		".emoji-picker flowboxchild.emoji:focus { background-color: alpha(@theme_selected_bg_color, 0.45); }", -1, NULL);
+	gtk_style_context_add_provider_for_screen(gtk_widget_get_screen(container), GTK_STYLE_PROVIDER(css),
+		GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+	g_object_unref(css);
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
 	gtk_container_add(GTK_CONTAINER(container), vbox);
 
@@ -857,14 +973,21 @@ static Picker *picker_new(GtkWidget *container)
 	g_signal_connect(p->search, "search-changed", G_CALLBACK(on_search_changed), p);
 	g_signal_connect(p->search, "activate", G_CALLBACK(on_search_activate), p);
 	g_signal_connect(p->search, "insert-emoji", G_CALLBACK(on_search_insert_emoji), NULL);
+	g_signal_connect(p->search, "key-press-event", G_CALLBACK(on_search_key_press), p);
 	p->tone_button = tone_button(p);
 	gtk_box_pack_start(GTK_BOX(top), p->tone_button, FALSE, FALSE, 0);
-	for (i = -1; i <= 1; i += 2) { /* zoom out, zoom in */
-		GtkWidget *button = flat_button(i < 0 ? "zoom-out-symbolic" : "zoom-in-symbolic");
+	zoom = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0); /* zoom out, zoom in: one block */
+	gtk_style_context_add_class(gtk_widget_get_style_context(zoom), "linked");
+	g_object_set(zoom, "margin-start", 4, NULL);
+	gtk_box_pack_start(GTK_BOX(top), zoom, FALSE, FALSE, 0);
+	for (i = -1; i <= 1; i += 2) {
+		GtkWidget *button = gtk_button_new_from_icon_name(i < 0 ? "zoom-out-symbolic" : "zoom-in-symbolic",
+			GTK_ICON_SIZE_BUTTON);
 
+		gtk_widget_set_focus_on_click(button, FALSE);
 		g_object_set_data(G_OBJECT(button), "step", GINT_TO_POINTER(i));
 		g_signal_connect(button, "clicked", G_CALLBACK(on_zoom_clicked), p);
-		gtk_box_pack_start(GTK_BOX(top), button, FALSE, FALSE, 0);
+		gtk_box_pack_start(GTK_BOX(zoom), button, FALSE, FALSE, 0);
 	}
 
 	p->stack = gtk_stack_new();
@@ -897,8 +1020,9 @@ static Picker *picker_new(GtkWidget *container)
 			gtk_button_set_relief(GTK_BUTTON(button), GTK_RELIEF_NONE);
 			gtk_widget_set_focus_on_click(button, FALSE);
 		}
-		if (i >= N_SECTIONS) {
-			sec->heading = gtk_label_new(russian() ? symbol_groups[i - N_SECTIONS].ru : symbol_groups[i - N_SECTIONS].en);
+		if (i == 0 || i >= N_SECTIONS) {
+			sec->heading = gtk_label_new(!i ? g_dgettext("gtk30", "Recent")
+				: russian() ? symbol_groups[i - N_SECTIONS].ru : symbol_groups[i - N_SECTIONS].en);
 			gtk_label_set_xalign(GTK_LABEL(sec->heading), 0);
 			g_object_set(sec->heading, "margin-start", 8, "margin-top", 6, NULL);
 			gtk_box_pack_start(GTK_BOX(list), sec->heading, FALSE, FALSE, 0);
@@ -917,6 +1041,12 @@ static Picker *picker_new(GtkWidget *container)
 		gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(sec->flow), 7);
 		gtk_flow_box_set_filter_func(GTK_FLOW_BOX(sec->flow), filter, sec, NULL);
 		g_signal_connect(sec->flow, "child-activated", G_CALLBACK(on_child_activated), p);
+		g_signal_connect(sec->flow, "keynav-failed", G_CALLBACK(on_keynav_failed), p);
+		gtk_widget_add_events(sec->flow, GDK_POINTER_MOTION_MASK | GDK_LEAVE_NOTIFY_MASK);
+		g_signal_connect(sec->flow, "motion-notify-event", G_CALLBACK(on_flow_motion), p);
+		g_signal_connect(sec->flow, "leave-notify-event", G_CALLBACK(on_flow_leave), p);
+		gtk_container_set_focus_vadjustment(GTK_CONTAINER(sec->flow),
+			gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(p->scrolled))); /* keeps it in view */
 		gesture = gtk_gesture_multi_press_new(sec->flow); /* right click: skin tones */
 		gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(gesture), GDK_BUTTON_SECONDARY);
 		g_signal_connect(gesture, "pressed", G_CALLBACK(on_flow_pressed), p);
@@ -1022,6 +1152,14 @@ void emoji_picker_popup(GtkWidget *widget, EmojiPickedFunc func, gpointer data)
 	gtk_widget_grab_focus(p->search);
 }
 
+/* shown again: fresh, as the popover is each time */
+static void on_window_map(GtkWidget *window, Picker *p)
+{
+	gtk_entry_set_text(GTK_ENTRY(p->search), "");
+	gtk_adjustment_set_value(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(p->scrolled)), 0);
+	gtk_widget_grab_focus(p->search);
+}
+
 GtkWidget *emoji_picker_window_new(EmojiPickedFunc func, gpointer data)
 {
 	GtkWidget *window = gtk_window_new(GTK_WINDOW_TOPLEVEL);
@@ -1029,8 +1167,7 @@ GtkWidget *emoji_picker_window_new(EmojiPickedFunc func, gpointer data)
 	GtkCssProvider *css = gtk_css_provider_new();
 
 	/* what themes give "popover.emoji-picker .emoji" (Adwaita's), for the window */
-	gtk_css_provider_load_from_data(css, "window.emoji-picker .emoji { font-size: x-large; padding: 6px; }\n"
-		"window.emoji-picker .emoji:hover { background: @theme_selected_bg_color; border-radius: 6px; }", -1, NULL);
+	gtk_css_provider_load_from_data(css, "window.emoji-picker .emoji { font-size: x-large; padding: 6px; }", -1, NULL);
 	gtk_style_context_add_provider_for_screen(gtk_widget_get_screen(window), GTK_STYLE_PROVIDER(css),
 		GTK_STYLE_PROVIDER_PRIORITY_FALLBACK);
 	g_object_unref(css);
@@ -1042,6 +1179,7 @@ GtkWidget *emoji_picker_window_new(EmojiPickedFunc func, gpointer data)
 	p->func = func;
 	p->data = data;
 	g_object_set_data_full(G_OBJECT(window), "emoji-picker", p, (GDestroyNotify)picker_free);
+	g_signal_connect(window, "map", G_CALLBACK(on_window_map), p);
 	gtk_widget_grab_focus(p->search);
 	return window;
 }
