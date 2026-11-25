@@ -957,6 +957,12 @@ msgstr "Вставить _оглавление"
 msgid "There are no headings for a table of contents."
 msgstr "В документе нет заголовков для оглавления."
 
+msgid "R_emove Table of Contents"
+msgstr "Удалить огл_авление"
+
+msgid "There is no table of contents made by l3afpad (between <!-- toc --> and <!-- /toc -->)."
+msgstr "Нет оглавления, вставленного l3afpad (между <!-- toc --> и <!-- /toc -->)."
+
 #~ msgid "Fo_rmat"
 #~ msgstr "Фор_мат"
 

@@ -666,27 +666,6 @@ void on_md_rule(void)
 #define TOC_START "<!-- toc -->"
 #define TOC_END "<!-- /toc -->"
 
-/* A heading's text as the preview and the HTML show it, for its anchor: without the marks of
- * emphasis and code, a link's address dropped. */
-static gchar *heading_plain(const gchar *s)
-{
-	GString *out = g_string_new(NULL);
-
-	for (; *s; s++) {
-		const gchar *close;
-
-		if (*s == '*' || *s == '_' || *s == '`' || *s == '~')
-			continue;
-		if (*s == ']' && s[1] == '(' && (close = strchr(s, ')'))) {
-			s = close;
-			continue;
-		}
-		if (*s != '[')
-			g_string_append_c(out, *s);
-	}
-	return g_string_free(out, FALSE);
-}
-
 /* Markdown -> Insert Table of Contents: a list of links to the headings, nested by level, after
  * the title (a first-line level 1 heading) or at the start; between <!-- toc --> marks, so
  * that the command again brings it up to date in place. */
@@ -714,13 +693,14 @@ void on_md_toc(void)
 			while (*text && text[strlen(text) - 1] == '#') /* closing #s */
 				text[strlen(text) - 1] = '\0';
 			g_strstrip(text);
-			plain = heading_plain(text);
+			plain = mdhtml_heading_text(text);
 			slug = mdhtml_slug(plain, used); /* numbered like the HTML and the preview do */
 			if (first_text && level == 1 && !title) {
 				title = TRUE;
 				after = line;
 			} else {
-				g_ptr_array_add(found, g_strdup_printf("%d\t%s\t%s", level, text, slug));
+				/* a link in the heading: its text only, links do not nest */
+				g_ptr_array_add(found, g_strdup_printf("%d\t%s\t%s", level, strchr(text, '[') ? plain : text, slug));
 				top = MIN(top, level);
 			}
 			g_free(slug);
@@ -756,6 +736,35 @@ void on_md_toc(void)
 	g_ptr_array_free(found, TRUE);
 	g_string_free(toc, TRUE);
 	g_hash_table_destroy(used);
+}
+
+/* Markdown -> Remove Table of Contents: the <!-- toc --> .. <!-- /toc --> lines and the blank
+ * line after them. */
+void on_md_toc_remove(void)
+{
+	gint lines = gtk_text_buffer_get_line_count(BUFFER), first = -1, last = -1;
+
+	for (gint line = 0; line < lines && last < 0; line++) {
+		gchar *t = line_text(line), *s = t + strspn(t, " ");
+
+		if (first < 0 && g_str_has_prefix(s, TOC_START))
+			first = line;
+		else if (first >= 0 && g_str_has_prefix(s, TOC_END))
+			last = line;
+		g_free(t);
+	}
+	if (last < 0) {
+		run_dialog_message(pub->mw->window, GTK_MESSAGE_INFO, "%s", _("There is no table of contents made by l3afpad "
+			"(between <!-- toc --> and <!-- /toc -->)."));
+		return;
+	}
+	if (last + 1 < lines) {
+		gchar *t = line_text(last + 1);
+		if (!*g_strstrip(t))
+			last++;
+		g_free(t);
+	}
+	replace_range(line_start(first), last + 1 < lines ? line_start(last + 1) : line_end(last), "");
 }
 
 /* ---- tables ------------------------------------------------------------------------------ */

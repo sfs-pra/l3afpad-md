@@ -97,7 +97,8 @@ Features
       files dropped on the text are inserted
     - Search -> Go to Heading (Shift+Ctrl+J)
     - Markdown -> Insert Table of Contents: links to the headings after
-      the title, between <!-- toc --> marks; again, it is brought up to date
+      the title, between <!-- toc --> marks; again, it is brought up to
+      date; Remove Table of Contents takes it out
     - * _ ` ~ [ ( " < typed over selected text wrap it; an address pasted
       over selected text makes a link [text](address)
     - code blocks highlighted in the HTML export, Open in Browser and

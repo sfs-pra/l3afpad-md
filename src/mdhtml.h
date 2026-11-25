@@ -25,5 +25,6 @@ void on_md_open_browser(void);
 gint mdhtml_convert(const gchar *from, const gchar *to);
 void mdhtml_open_uri(const gchar *uri);
 gchar *mdhtml_slug(const gchar *heading, GHashTable *used);
+gchar *mdhtml_heading_text(const gchar *markdown);
 
 #endif /* _MDHTML_H */

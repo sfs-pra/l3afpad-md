@@ -330,6 +330,32 @@ void on_md_export_html(void)
 /* The anchor of a heading as GitHub makes it: lower case, letters (any script), digits, "-"
  * and "_" kept, spaces to "-", the rest dropped; "-1", "-2" for repeated ones (`used` collects
  * them, may be NULL). "Привет, мир!" -> "привет-мир". */
+static int plain_text(MD_TEXTTYPE type, const MD_CHAR *text, MD_SIZE size, void *data)
+{
+	if (type != MD_TEXT_HTML && type != MD_TEXT_NULLCHAR)
+		g_string_append_len(data, text, size);
+	return 0;
+}
+
+static int plain_block(MD_BLOCKTYPE type, void *detail, void *data) { return 0; }
+static int plain_span(MD_SPANTYPE type, void *detail, void *data) { return 0; }
+
+/* A heading's Markdown as the text the preview and the HTML show (emphasis marks gone, code and
+ * underscores kept, a link's address dropped), for its anchor. Read by md4c as a heading, so
+ * "1. Text" is not taken for a list. */
+gchar *mdhtml_heading_text(const gchar *markdown)
+{
+	MD_PARSER parser = { .flags = MD_DIALECT_GITHUB | MD_FLAG_LATEXMATHSPANS | MD_FLAG_WIKILINKS,
+		.enter_block = plain_block, .leave_block = plain_block, .enter_span = plain_span,
+		.leave_span = plain_span, .text = plain_text };
+	gchar *md = g_strconcat("# ", markdown, NULL);
+	GString *out = g_string_new(NULL);
+
+	md_parse(md, strlen(md), &parser, out);
+	g_free(md);
+	return g_string_free(out, FALSE);
+}
+
 gchar *mdhtml_slug(const gchar *heading, GHashTable *used)
 {
 	gchar *lower = g_utf8_strdown(heading, -1), *slug;
