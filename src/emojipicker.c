@@ -34,6 +34,7 @@ typedef struct {
 	gunichar tone;		/* skin tone for all, 0 or U+1F3FB..U+1F3FF */
 	GtkWidget *tone_button;
 	gchar **terms;
+	GHashTable *english;	/* emoji -> English name and keywords, if the list is in another language */
 } Picker;
 
 /* GTK's emoji groups: section index 0 is recent */
@@ -211,7 +212,14 @@ static GtkWidget *emoji_child(Picker *p, GVariant *codes, gunichar modifier, con
 	g_object_set_data(G_OBJECT(child), "modifier", GUINT_TO_POINTER(modifier));
 	g_object_set_data_full(G_OBJECT(child), "name", g_strdup(name), g_free);
 	words = keywords ? g_strjoinv(" ", (gchar **)keywords) : NULL;
-	text = g_strconcat(name, " ", words, NULL);
+	if (p->english) { /* found by its English words too */
+		gchar *plain = emoji_text(codes, 0);
+		const gchar *en = g_hash_table_lookup(p->english, plain);
+
+		text = g_strconcat(name, " ", words ? words : "", " ", en ? en : "", NULL);
+		g_free(plain);
+	} else
+		text = g_strconcat(name, " ", words ? words : "", NULL);
 	g_object_set_data_full(G_OBJECT(child), "tokens", g_str_tokenize_and_fold(text, NULL, NULL), (GDestroyNotify)g_strfreev);
 	g_free(text);
 	g_free(words);
@@ -668,6 +676,8 @@ static void picker_free(Picker *p)
 {
 	g_clear_object(&p->settings);
 	g_strfreev(p->terms);
+	if (p->english)
+		g_hash_table_destroy(p->english);
 	g_free(p);
 }
 
@@ -767,6 +777,27 @@ static Picker *picker_new(GtkWidget *container)
 	p->max_width = label_width(smile, NULL);
 	g_object_unref(smile);
 
+	if (!g_str_has_prefix(pango_language_to_string(gtk_get_default_language()), "en")) {
+		GBytes *en = g_resources_lookup_data("/org/gtk/libgtk/emoji/en.data", 0, NULL); /* in GTK itself */
+
+		p->english = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+		if (en) {
+			data = g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE("a(ausasu)"), en, TRUE));
+			g_variant_iter_init(&iter, data);
+			while (g_variant_iter_next(&iter, "(@au&s@asu)", &codes, &name, &keywords, &group)) {
+				gchar **words = (gchar **)g_variant_get_strv(keywords, NULL);
+				gchar *joined = g_strjoinv(" ", words);
+
+				g_hash_table_replace(p->english, emoji_text(codes, 0), g_strconcat(name, " ", joined, NULL));
+				g_free(joined);
+				g_free(words);
+				g_variant_unref(keywords);
+				g_variant_unref(codes);
+			}
+			g_variant_unref(data);
+			g_bytes_unref(en);
+		}
+	}
 	data = g_variant_ref_sink(g_variant_new_from_bytes(G_VARIANT_TYPE("a(ausasu)"), load_emoji_data(), TRUE));
 	g_variant_iter_init(&iter, data);
 	while (g_variant_iter_next(&iter, "(@au&s@asu)", &codes, &name, &keywords, &group)) {
