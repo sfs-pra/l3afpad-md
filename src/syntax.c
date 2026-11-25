@@ -40,6 +40,10 @@ static gint dirty_from = -1, dirty_to = -1; /* lines that must be redone */
 static guint idle_id;
 static gboolean removing;                 /* our own tag removal in progress */
 static gboolean enabled = TRUE;           /* Options -> Syntax Highlight */
+static hl_lang chosen = HL_LANG_NONE;     /* detected or picked: `lang` unless switched off */
+static gboolean manual;                  /* picked in the language menu */
+static gchar *last_filename;
+static guint recheck_id;
 static gint mc_colors;                    /* Options -> mc Colors: MC_COLORS_* */
 static GtkWidget *text_view;
 
@@ -121,6 +125,27 @@ static void mark_dirty(gint from, gint to)
 		idle_id = g_idle_add(cb_idle_highlight, NULL);
 }
 
+static hl_lang detect(const gchar *filename);
+static void apply(void);
+
+/* The first line changed: a "#!" may have been typed or removed. */
+static gboolean cb_recheck(gpointer data)
+{
+	(void)data;
+	recheck_id = 0;
+	if (!manual) {
+		chosen = detect(last_filename);
+		apply();
+	}
+	return G_SOURCE_REMOVE;
+}
+
+static void recheck_later(gint first_line)
+{
+	if (first_line == 0 && !manual && !recheck_id)
+		recheck_id = g_idle_add(cb_recheck, NULL);
+}
+
 /* After an insertion: `iter` is at the end of the inserted text. */
 static void cb_insert_text(GtkTextBuffer *buf, GtkTextIter *iter, gchar *text, gint len)
 {
@@ -139,6 +164,7 @@ static void cb_insert_text(GtkTextBuffer *buf, GtkTextIter *iter, gchar *text, g
 	if (dirty_to > end_line - newlines)
 		dirty_to += newlines;
 	mark_dirty(end_line - newlines, end_line);
+	recheck_later(end_line - newlines);
 }
 
 /* Before a deletion, while the iters still span the deleted lines. */
@@ -152,6 +178,7 @@ static void cb_delete_range(GtkTextBuffer *buf, GtkTextIter *start, GtkTextIter 
 	if (dirty_to > first)
 		dirty_to = MAX(first, dirty_to - (last - first));
 	mark_dirty(first, first);
+	recheck_later(first);
 }
 
 /* Someone else removed our tags (the search highlight clears all tags on change): redo all. */
@@ -271,31 +298,37 @@ void syntax_set_mc_colors(gint scheme)
 	apply_palette();
 }
 
-/* Language from the file name, else from a "#!" first line. Redoes everything when it changes. */
-void syntax_set_filename(const gchar *filename)
+/* Language from the file name, else from a "#!" first line. */
+static hl_lang detect(const gchar *filename)
 {
-	hl_lang new_lang = filename ? hl_lang_from_filename(filename) : HL_LANG_NONE;
+	hl_lang found = filename ? hl_lang_from_filename(filename) : HL_LANG_NONE;
+	GtkTextIter start, end;
+	gchar *first;
+
+	if (found != HL_LANG_NONE)
+		return found;
+	gtk_text_buffer_get_start_iter(buffer, &start);
+	end = start;
+	if (!gtk_text_iter_ends_line(&end))
+		gtk_text_iter_forward_to_line_end(&end);
+	first = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
+	if (g_str_has_prefix(first, "#!"))
+		found = strstr(first, "python") ? HL_LANG_PYTHON
+			: strstr(first, "node") ? HL_LANG_JS
+			: strstr(first, "sh") ? HL_LANG_SH : HL_LANG_NONE;
+	g_free(first);
+	return found;
+}
+
+/* Highlights in `chosen` unless switched off. Redoes everything when the language changes. */
+static void apply(void)
+{
+	hl_lang new_lang = enabled ? chosen : HL_LANG_NONE;
 	GtkTextIter start, end;
 
-	if (!buffer)
-		return;
-	gtk_text_buffer_get_start_iter(buffer, &start);
-	if (!enabled)
-		new_lang = HL_LANG_NONE;
-	else if (new_lang == HL_LANG_NONE) {
-		gchar *first;
-		end = start;
-		gtk_text_iter_forward_to_line_end(&end);
-		first = gtk_text_buffer_get_text(buffer, &start, &end, TRUE);
-		if (g_str_has_prefix(first, "#!"))
-			new_lang = strstr(first, "python") ? HL_LANG_PYTHON
-				: strstr(first, "node") ? HL_LANG_JS
-				: strstr(first, "sh") ? HL_LANG_SH : HL_LANG_NONE;
-		g_free(first);
-	}
+	menu_set_language(new_lang);
 	if (new_lang == lang)
 		return;
-
 	lang = new_lang;
 	apply_palette(); /* the mc colors differ a little per language */
 	gtk_text_buffer_get_bounds(buffer, &start, &end);
@@ -303,6 +336,35 @@ void syntax_set_filename(const gchar *filename)
 	g_array_set_size(states, 0);
 	dirty_from = dirty_to = -1;
 	mark_dirty(0, gtk_text_buffer_get_line_count(buffer) - 1);
+}
+
+/* Called on opening, saving and the first change: a new name drops a language picked by hand. */
+void syntax_set_filename(const gchar *filename)
+{
+	if (!buffer)
+		return;
+	if (g_strcmp0(filename, last_filename)) {
+		g_free(last_filename);
+		last_filename = g_strdup(filename);
+		manual = FALSE;
+	}
+	if (!manual)
+		chosen = detect(filename);
+	apply();
+}
+
+/* The language menu: kept until the file gets another name. */
+void syntax_set_language(hl_lang l)
+{
+	chosen = l;
+	manual = TRUE;
+	apply();
+}
+
+/* What the file is, highlighted or not (Markdown tools go by it). */
+hl_lang syntax_get_language(void)
+{
+	return chosen;
 }
 
 /* Options -> Syntax Highlight. */

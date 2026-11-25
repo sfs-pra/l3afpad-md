@@ -846,6 +846,12 @@ msgstr "L3afpad"
 msgid "Simple text editor"
 msgstr "Простой текстовый редактор"
 
+msgid "Highlighting language"
+msgstr "Язык подсветки"
+
+msgid "Plain Text"
+msgstr "Текст"
+
 #~ msgid "_Preview"
 #~ msgstr "_Просмотр"
 

@@ -1450,11 +1450,12 @@ void on_md_outline(void)
 
 /* ---- state ------------------------------------------------------------------------------- */
 
-/* Enables the Format menu (and its shortcuts) for Markdown files only. */
+/* Enables the Format menu (and its shortcuts) for Markdown files only: by name or picked in the
+ * language menu. */
 void mdtools_set_filename(const gchar *filename)
 {
 	static gboolean connected;
-	gboolean markdown = filename && hl_lang_from_filename(filename) == HL_LANG_MARKDOWN;
+	gboolean markdown = syntax_get_language() == HL_LANG_MARKDOWN;
 
 	if (!connected) {
 		g_signal_connect(G_OBJECT(pub->mw->view), "paste-clipboard", G_CALLBACK(cb_paste), NULL);

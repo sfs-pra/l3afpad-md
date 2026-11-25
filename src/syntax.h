@@ -21,7 +21,11 @@
 #define _SYNTAX_H
 
 void syntax_init(GtkWidget *view);
+#include "highlight/highlight.h"
+
 void syntax_set_filename(const gchar *filename);
+void syntax_set_language(hl_lang l);
+hl_lang syntax_get_language(void);
 void syntax_set_enabled(gboolean on);
 /* Options -> Midnight Commander Colors */
 enum { MC_COLORS_OFF, MC_COLORS_DEFAULT, MC_COLORS_DARKFAR };

@@ -81,6 +81,62 @@ static GtkRadioActionEntry mc_entries[] =
 	{ "McDarkFar", NULL, N_("Dark _Far (black)"), NULL, NULL, MC_COLORS_DARKFAR },
 };
 
+/* The language menu at the right end of the menu bar: what the file is highlighted as */
+static GtkRadioActionEntry language_entries[] =
+{
+	{ "LangNone", NULL, N_("Plain Text"), NULL, NULL, HL_LANG_NONE },
+	{ "LangSh", NULL, "Shell", NULL, NULL, HL_LANG_SH },
+	{ "LangC", NULL, "C/C++", NULL, NULL, HL_LANG_C },
+	{ "LangPython", NULL, "Python", NULL, NULL, HL_LANG_PYTHON },
+	{ "LangJs", NULL, "JavaScript", NULL, NULL, HL_LANG_JS },
+	{ "LangJson", NULL, "JSON", NULL, NULL, HL_LANG_JSON },
+	{ "LangYaml", NULL, "YAML", NULL, NULL, HL_LANG_YAML },
+	{ "LangIni", NULL, "INI", NULL, NULL, HL_LANG_INI },
+	{ "LangMarkdown", NULL, "Markdown", NULL, NULL, HL_LANG_MARKDOWN },
+};
+static GtkActionEntry language_menu = { "Language", NULL, NULL, NULL, N_("Highlighting language"), NULL }; /* labeled by menu_set_language() */
+static GtkActionGroup *language_actions;
+static gboolean language_updating;
+
+/* Shows what syntax.c highlights in; called on every language change. */
+void menu_set_language(gint lang)
+{
+	GtkRadioAction *first;
+	GSList *l;
+
+	if (!language_actions)
+		return;
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	first = GTK_RADIO_ACTION(gtk_action_group_get_action(language_actions, "LangNone"));
+	language_updating = TRUE;
+	gtk_radio_action_set_current_value(first, lang);
+	language_updating = FALSE;
+	for (l = gtk_radio_action_get_group(first); l; l = l->next)
+		if (gtk_toggle_action_get_active(l->data)) {
+			gchar *label = g_strconcat(gtk_action_get_label(l->data), " \xe2\x96\xbe", NULL); /* ▾: it opens a list */
+			gtk_action_set_label(gtk_action_group_get_action(language_actions, "Language"), label);
+			g_free(label);
+		}
+	G_GNUC_END_IGNORE_DEPRECATIONS
+}
+
+static void on_language(GtkRadioAction *action, GtkRadioAction *current)
+{
+	GtkToggleAction *highlight;
+	gint lang;
+
+	if (language_updating)
+		return;
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	highlight = GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/SyntaxHighlight"));
+	lang = gtk_radio_action_get_current_value(current);
+	if (lang != HL_LANG_NONE)
+		gtk_toggle_action_set_active(highlight, TRUE); /* picking a language means "highlight it" */
+	G_GNUC_END_IGNORE_DEPRECATIONS
+	syntax_set_language(lang);
+	mdtools_set_filename(pub->fi->filename); /* Markdown picked or dropped */
+}
+
 /* Markdown tools: their own group, made insensitive for other files (menus and shortcuts). */
 static GtkActionEntry markdown_items[] =
 {
@@ -305,6 +361,18 @@ static const gchar *ui_info =
 "      <menuitem action='Shortcuts'/>"
 "      <menuitem action='About'/>"
 "    </menu>"
+"    <menu action='Language'>"
+"      <menuitem action='LangNone'/>"
+"      <separator/>"
+"      <menuitem action='LangSh'/>"
+"      <menuitem action='LangC'/>"
+"      <menuitem action='LangPython'/>"
+"      <menuitem action='LangJs'/>"
+"      <menuitem action='LangJson'/>"
+"      <menuitem action='LangYaml'/>"
+"      <menuitem action='LangIni'/>"
+"      <menuitem action='LangMarkdown'/>"
+"    </menu>"
 "  </menubar>"
 "  <toolbar name='MdToolbar'>"
 "    <toolitem action='MdLive'/>"
@@ -384,6 +452,12 @@ GtkUIManager *create_menu_bar(GtkWidget *window)
 	gtk_action_group_set_sensitive(markdown_actions, FALSE);
 	gtk_action_set_visible(gtk_action_group_get_action(markdown_actions, "Format"), FALSE);
 	gtk_ui_manager_insert_action_group(ifactory, markdown_actions, 1);
+	language_actions = gtk_action_group_new("Language");
+	gtk_action_group_set_translate_func(language_actions, menu_translate, NULL, NULL);
+	gtk_action_group_add_actions(language_actions, &language_menu, 1, NULL);
+	gtk_action_group_add_radio_actions(language_actions, language_entries, G_N_ELEMENTS(language_entries),
+		HL_LANG_NONE, G_CALLBACK(on_language), NULL);
+	gtk_ui_manager_insert_action_group(ifactory, language_actions, 2);
 	for (guint i = 0; i < G_N_ELEMENTS(markdown_short_labels); i++) {
 		GtkAction *a = gtk_action_group_get_action(markdown_actions, markdown_short_labels[i][0]);
 		gtk_action_set_short_label(a, markdown_short_labels[i][1]);
@@ -423,6 +497,7 @@ GtkUIManager *create_menu_bar(GtkWidget *window)
 			g_strfreev(parts);
 		}
 		gtk_widget_set_no_show_all(gtk_ui_manager_get_widget(ifactory, "/M/Format"), TRUE); /* hidden by its action */
+		gtk_menu_item_set_right_justified(GTK_MENU_ITEM(gtk_ui_manager_get_widget(ifactory, "/M/Language")), TRUE);
 		gtk_widget_hide(GTK_WIDGET(bar)); /* shown for Markdown files */
 		gtk_widget_set_no_show_all(GTK_WIDGET(bar), TRUE);
 	}
