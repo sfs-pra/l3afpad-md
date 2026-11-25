@@ -498,6 +498,23 @@ static gboolean add_recent_later(gpointer data)
 	return G_SOURCE_REMOVE;
 }
 
+/* The popover at the text view's cursor: under its line, or over it in the lower half of the
+ * view, not beside it over the text being typed. */
+static void point_at_cursor(Picker *p)
+{
+	GtkTextView *view = GTK_TEXT_VIEW(p->target);
+	GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
+	GtkTextIter iter;
+	GdkRectangle rect;
+
+	gtk_text_buffer_get_iter_at_mark(buffer, &iter, gtk_text_buffer_get_insert(buffer));
+	gtk_text_view_get_iter_location(view, &iter, &rect);
+	gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, rect.x, rect.y, &rect.x, &rect.y);
+	gtk_popover_set_pointing_to(GTK_POPOVER(p->popover), &rect);
+	gtk_popover_set_position(GTK_POPOVER(p->popover), rect.y + rect.height / 2 < gtk_widget_get_allocated_height(p->target) / 2
+		? GTK_POS_BOTTOM : GTK_POS_TOP);
+}
+
 static void pick(Picker *p, GtkFlowBoxChild *child)
 {
 	gchar *text = g_strdup(gtk_label_get_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(child)))));
@@ -516,6 +533,8 @@ static void pick(Picker *p, GtkFlowBoxChild *child)
 		p->func(text, p->data);
 	else
 		insert_text(p->target, text);
+	if (p->popover && gtk_widget_get_visible(p->popover) && GTK_IS_TEXT_VIEW(p->target))
+		point_at_cursor(p); /* kept open: it follows the cursor along the line */
 	g_free(text);
 	/* later: rebuilding the recent ones may take the child away while its box is still busy
 	 * with the click. NOTE: the picker lives as long as its widget, so it is still there */
@@ -906,6 +925,8 @@ static void on_search_activate(GtkEntry *entry, Picker *p)
 {
 	gint i;
 
+	on_search_changed(GTK_SEARCH_ENTRY(entry), p); /* the entry tells of a change only after a pause */
+
 	for (i = 0; i < N_ALL; i++) {
 		GList *children = gtk_container_get_children(GTK_CONTAINER(p->sec[i].flow)), *l;
 
@@ -1193,17 +1214,8 @@ void emoji_picker_popup(GtkWidget *widget, EmojiPickedFunc func, gpointer data)
 	}
 	p->func = func;
 	p->data = data;
-	if (GTK_IS_TEXT_VIEW(widget)) {
-		GtkTextView *view = GTK_TEXT_VIEW(widget);
-		GtkTextBuffer *buffer = gtk_text_view_get_buffer(view);
-		GtkTextIter iter;
-		GdkRectangle rect;
-
-		gtk_text_buffer_get_iter_at_mark(buffer, &iter, gtk_text_buffer_get_insert(buffer));
-		gtk_text_view_get_iter_location(view, &iter, &rect);
-		gtk_text_view_buffer_to_window_coords(view, GTK_TEXT_WINDOW_WIDGET, rect.x, rect.y, &rect.x, &rect.y);
-		gtk_popover_set_pointing_to(GTK_POPOVER(p->popover), &rect);
-	}
+	if (GTK_IS_TEXT_VIEW(widget))
+		point_at_cursor(p);
 	gtk_entry_set_text(GTK_ENTRY(p->search), "");
 	on_search_changed(GTK_SEARCH_ENTRY(p->search), p);
 	gtk_adjustment_set_value(gtk_scrolled_window_get_vadjustment(GTK_SCROLLED_WINDOW(p->scrolled)), 0);
