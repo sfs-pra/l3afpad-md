@@ -189,6 +189,29 @@ static gint label_width(GtkWidget *label, gboolean *drawable)
 
 static void show_tones(Picker *p, GtkWidget *child);
 
+/* The fonts that draw the label: one, or several for a sequence a font lacks. */
+static gchar *label_fonts(GtkWidget *label)
+{
+	PangoLayoutIter *iter = pango_layout_get_iter(gtk_label_get_layout(GTK_LABEL(label)));
+	GString *s = g_string_new(NULL);
+
+	do {
+		PangoLayoutRun *run = pango_layout_iter_get_run_readonly(iter);
+		PangoFontDescription *desc;
+		const gchar *family;
+
+		if (!run)
+			continue;
+		desc = pango_font_describe(run->item->analysis.font);
+		family = pango_font_description_get_family(desc);
+		if (family && !strstr(s->str, family))
+			g_string_append_printf(s, "%s%s", s->len ? ", " : "", family);
+		pango_font_description_free(desc);
+	} while (pango_layout_iter_next_run(iter));
+	pango_layout_iter_free(iter);
+	return g_string_free(s, FALSE);
+}
+
 static gboolean on_child_popup_menu(GtkWidget *child, Picker *p)
 {
 	show_tones(p, child);
@@ -203,7 +226,7 @@ static GtkWidget *emoji_child(Picker *p, GVariant *codes, gunichar modifier, gbo
 	GtkWidget *label = g_object_ref_sink(gtk_label_new(text));
 	GtkWidget *child;
 	gboolean drawable;
-	gchar *words;
+	gchar *words, *fonts;
 
 	g_free(text);
 	label_set_zoom(label, 1.0);
@@ -211,8 +234,12 @@ static GtkWidget *emoji_child(Picker *p, GVariant *codes, gunichar modifier, gbo
 		g_object_unref(label);
 		return NULL;
 	}
+	fonts = label_fonts(label);
+	text = g_markup_printf_escaped("%s\n<small>%s</small>", name, fonts); /* the name, and which font */
+	gtk_widget_set_tooltip_markup(label, text);
+	g_free(text);
+	g_free(fonts);
 	label_set_zoom(label, p->zoom);
-	gtk_widget_set_tooltip_text(label, name);
 	child = gtk_flow_box_child_new();
 	gtk_style_context_add_class(gtk_widget_get_style_context(child), "emoji");
 	gtk_container_add(GTK_CONTAINER(child), label);
