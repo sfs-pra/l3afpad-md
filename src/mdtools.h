@@ -37,6 +37,7 @@ void on_md_note(GtkAction *action);
 void on_md_code_block(void);
 void on_md_rule(void);
 void on_md_toc(void);
+void on_md_paste_markdown(void);
 void on_md_toc_remove(void);
 void on_md_table(void);
 void on_md_align_table(void);

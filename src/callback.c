@@ -548,6 +548,7 @@ void on_help_shortcuts(void)
 		{ N_("Shift+Alt+Left, Right"), N_("In a table: move the column") },
 		{ N_("*, _, `, [, (, \", <"), N_("Typed over selected text: wrap it (** and such: type twice)") },
 		{ N_("Ctrl+V"), N_("An address pasted over selected text: a link [text](address)") },
+		{ "<shift><control>V", N_("Paste what was copied from a browser, LibreOffice, Word or Google Docs as Markdown") },
 		{ N_("Ctrl+V"), N_("An image on the clipboard: saved next to the document and inserted") },
 		{ N_("Click"), N_("In the preview: the editor's cursor goes there") },
 	};

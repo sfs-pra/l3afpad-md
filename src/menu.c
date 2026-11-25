@@ -174,6 +174,7 @@ static GtkActionEntry markdown_items[] =
 	{ "MdCodeBlock", NULL, N_("Code Bl_ock"), NULL, NULL, G_CALLBACK(on_md_code_block) },
 	{ "MdRule", "list-remove", N_("Horizontal _Rule"), NULL, NULL, G_CALLBACK(on_md_rule) },
 	{ "MdToc", "accessories-dictionary", N_("Insert Table o_f Contents"), NULL, NULL, G_CALLBACK(on_md_toc) },
+	{ "MdPasteMarkdown", "edit-paste", N_("Paste as _Markdown"), "<shift><control>V", NULL, G_CALLBACK(on_md_paste_markdown) },
 	{ "MdTocRemove", "edit-clear-all", N_("R_emove Table of Contents"), NULL, NULL, G_CALLBACK(on_md_toc_remove) },
 	{ "MdTable", "x-office-spreadsheet", N_("Insert T_able..."), NULL, NULL, G_CALLBACK(on_md_table) },
 	{ "MdAlignTable", "format-justify-fill", N_("Ali_gn Table"), "<shift><control>T", NULL, G_CALLBACK(on_md_align_table) },
@@ -317,6 +318,7 @@ static const gchar *ui_info =
 "      <menuitem action='Cut'/>"
 "      <menuitem action='Copy'/>"
 "      <menuitem action='Paste'/>"
+"      <menuitem action='MdPasteMarkdown'/>"
 "      <menuitem action='Delete'/>"
 "      <separator/>"
 "      <menuitem action='SelectAll'/>"

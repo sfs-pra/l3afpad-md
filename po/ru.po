@@ -963,6 +963,12 @@ msgstr "Удалить огл_авление"
 msgid "There is no table of contents made by l3afpad (between <!-- toc --> and <!-- /toc -->)."
 msgstr "Нет оглавления, вставленного l3afpad (между <!-- toc --> и <!-- /toc -->)."
 
+msgid "Paste as _Markdown"
+msgstr "Вставить как _Markdown"
+
+msgid "Paste what was copied from a browser, LibreOffice, Word or Google Docs as Markdown"
+msgstr "Вставить скопированное из браузера, LibreOffice, Word или Google Docs как Markdown"
+
 #~ msgid "Fo_rmat"
 #~ msgstr "Фор_мат"
 

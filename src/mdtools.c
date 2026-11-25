@@ -26,6 +26,7 @@
 #include <stdlib.h>
 #include "l3afpad.h"
 #include "highlight/highlight.h"
+#include "html2md.h"
 
 static gboolean active; /* the current file is Markdown */
 
@@ -659,6 +660,42 @@ void on_md_rule(void)
 		select_range(line_start(line + 3), line_start(line + 3));
 	}
 	g_free(t);
+}
+
+/* ---- Edit -> Paste as Markdown -------------------------------------------------------------- */
+
+/* What a browser, LibreOffice, Word or Google Docs copied, as Markdown: their text/html, converted
+ * (html2md.c). Without HTML on the clipboard, a plain paste. */
+void on_md_paste_markdown(void)
+{
+	GtkClipboard *clipboard = gtk_widget_get_clipboard(pub->mw->view, GDK_SELECTION_CLIPBOARD);
+	GtkSelectionData *data = gtk_clipboard_wait_for_contents(clipboard, gdk_atom_intern_static_string("text/html"));
+	const guchar *raw = data ? gtk_selection_data_get_data(data) : NULL;
+	gint len = data ? gtk_selection_data_get_length(data) : 0;
+	gchar *html = NULL, *md;
+	GtkTextIter s, e;
+
+	if (raw && len >= 2 && raw[0] == 0xFF && raw[1] == 0xFE) /* Firefox: UTF-16 */
+		html = g_convert((const gchar *)raw + 2, len - 2, "UTF-8", "UTF-16LE", NULL, NULL, NULL);
+	else if (raw && len >= 2 && raw[0] == 0xFE && raw[1] == 0xFF)
+		html = g_convert((const gchar *)raw + 2, len - 2, "UTF-8", "UTF-16BE", NULL, NULL, NULL);
+	else if (raw && len >= 2 && raw[1] == 0)
+		html = g_convert((const gchar *)raw, len, "UTF-8", "UTF-16LE", NULL, NULL, NULL);
+	else if (raw && len > 0)
+		html = g_strndup((const gchar *)raw, len);
+	if (data)
+		gtk_selection_data_free(data);
+	if (!html || !g_utf8_validate(html, -1, NULL)) {
+		g_free(html);
+		g_signal_emit_by_name(pub->mw->view, "paste-clipboard");
+		return;
+	}
+	md = html_to_markdown(html);
+	gtk_text_buffer_get_selection_bounds(BUFFER, &s, &e);
+	replace_range(gtk_text_iter_get_offset(&s), gtk_text_iter_get_offset(&e), md);
+	gtk_text_view_scroll_mark_onscreen(GTK_TEXT_VIEW(pub->mw->view), gtk_text_buffer_get_insert(BUFFER));
+	g_free(md);
+	g_free(html);
 }
 
 /* ---- table of contents ------------------------------------------------------------------- */
