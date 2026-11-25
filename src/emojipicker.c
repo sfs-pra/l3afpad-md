@@ -37,6 +37,7 @@ typedef struct {
 	gdouble zoom;
 	gunichar tone;		/* skin tone for all, 0 or U+1F3FB..U+1F3FF */
 	GtkWidget *tone_button;
+	GtkWidget *keep;		/* the pin, in a popover: it stays open to put in several */
 	gchar **terms;
 	GHashTable *english;	/* emoji -> English name and keywords, if the list is in another language */
 } Picker;
@@ -129,6 +130,32 @@ static void conf_save(gdouble zoom, gunichar tone)
 	g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL);
 	g_key_file_set_double(kf, "emojipicker", "zoom", zoom);
 	g_key_file_set_integer(kf, "emojipicker", "tone", tone);
+	g_key_file_save_to_file(kf, path, NULL);
+	g_key_file_free(kf);
+	g_free(path);
+}
+
+/* The pin of the popover (a program with its own window has its own). */
+static gboolean keep_load(void)
+{
+	GKeyFile *kf = g_key_file_new();
+	gchar *path = conf_file();
+	gboolean on = g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, NULL)
+		&& g_key_file_get_boolean(kf, "emojipicker", "keep-open", NULL);
+
+	g_key_file_free(kf);
+	g_free(path);
+	return on;
+}
+
+static void on_keep_toggled(GtkToggleButton *button)
+{
+	GKeyFile *kf = g_key_file_new();
+	gchar *path = conf_file();
+
+	g_mkdir_with_parents(g_get_user_config_dir(), 0700);
+	g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL);
+	g_key_file_set_boolean(kf, "emojipicker", "keep-open", gtk_toggle_button_get_active(button));
 	g_key_file_save_to_file(kf, path, NULL);
 	g_key_file_free(kf);
 	g_free(path);
@@ -483,7 +510,7 @@ static void pick(Picker *p, GtkFlowBoxChild *child)
 	r->name = g_strdup(g_object_get_data(G_OBJECT(child), "name"));
 	if (p->tones)
 		gtk_popover_popdown(GTK_POPOVER(p->tones));
-	if (p->popover)
+	if (p->popover && !(p->keep && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(p->keep))))
 		gtk_popover_popdown(GTK_POPOVER(p->popover));
 	if (p->func)
 		p->func(text, p->data);
@@ -581,6 +608,19 @@ static const gchar *tone_tooltip(void)
 	if (g_str_has_prefix(lang, "be"))
 		return "Адценне скуры для ўсіх эмодзі. Для аднаго эмодзі: правая кнопка на ім";
 	return "Skin tone for all emoji. For one emoji: right click on it";
+}
+
+static const gchar *keep_tooltip(void)
+{
+	const gchar *lang = pango_language_to_string(gtk_get_default_language());
+
+	if (g_str_has_prefix(lang, "ru"))
+		return "Не закрывать: вставить несколько эмодзи подряд";
+	if (g_str_has_prefix(lang, "uk"))
+		return "Не закривати: вставити кілька емодзі поспіль";
+	if (g_str_has_prefix(lang, "be"))
+		return "Не закрываць: уставіць некалькі эмодзі запар";
+	return "Keep it open: put in several emoji";
 }
 
 /* The tone of every emoji that has tones, but the recent ones, which keep theirs. */
@@ -974,6 +1014,25 @@ static Picker *picker_new(GtkWidget *container)
 	g_signal_connect(p->search, "activate", G_CALLBACK(on_search_activate), p);
 	g_signal_connect(p->search, "insert-emoji", G_CALLBACK(on_search_insert_emoji), NULL);
 	g_signal_connect(p->search, "key-press-event", G_CALLBACK(on_search_key_press), p);
+	if (GTK_IS_POPOVER(container)) { /* the pin, as emoji-picker's: in the accent color while down */
+		GtkCssProvider *pin = gtk_css_provider_new();
+
+		p->keep = gtk_toggle_button_new();
+		gtk_container_add(GTK_CONTAINER(p->keep), icon_or_text((const gchar *[]){
+			"view-pin-symbolic", "changes-prevent-symbolic", NULL }, "\xf0\x9f\x93\x8c")); /* 📌 */
+		gtk_button_set_relief(GTK_BUTTON(p->keep), GTK_RELIEF_NONE);
+		gtk_widget_set_focus_on_click(p->keep, FALSE);
+		gtk_widget_set_tooltip_text(p->keep, keep_tooltip());
+		gtk_style_context_add_class(gtk_widget_get_style_context(p->keep), "pin");
+		gtk_css_provider_load_from_data(pin, ".emoji-picker button.pin:checked image, .emoji-picker button.pin:checked label "
+			"{ color: @theme_selected_bg_color; }", -1, NULL);
+		gtk_style_context_add_provider_for_screen(gtk_widget_get_screen(container), GTK_STYLE_PROVIDER(pin),
+			GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+		g_object_unref(pin);
+		gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(p->keep), keep_load());
+		g_signal_connect(p->keep, "toggled", G_CALLBACK(on_keep_toggled), NULL);
+		gtk_box_pack_start(GTK_BOX(top), p->keep, FALSE, FALSE, 0);
+	}
 	p->tone_button = tone_button(p);
 	gtk_box_pack_start(GTK_BOX(top), p->tone_button, FALSE, FALSE, 0);
 	zoom = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0); /* zoom out, zoom in: one block */

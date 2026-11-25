@@ -75,7 +75,8 @@ Features
       the editor, following it and marking the cursor's block; tables and
       pictures fitted to it), Markdown Font
     - Edit: Insert Emoji (Ctrl+.), with any emoji font; a right click
-      shows its skin tones, the hand by the search sets one for all;
+      shows its skin tones, the hand by the search sets one for all,
+      the pin keeps it open to put in several;
       Ctrl+wheel zooms; Ω: arrows, math, Greek, currencies, typography,
       box drawing and other symbols; search also in English
       (src/emojipicker.c and emojisymbols.h, also
