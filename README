@@ -71,7 +71,8 @@ Features
       pictures fitted to it), Outline (Shift+Ctrl+O: a side panel of the
       headings), Markdown Font
     - Edit: Insert Emoji (Ctrl+.), with any emoji font; a right click
-      shows the skin tones, Ctrl+wheel zooms (src/emojipicker.c, also
+      shows its skin tones, the hand by the search sets one for all;
+      Ctrl+wheel zooms (src/emojipicker.c, also
       the separate emoji-picker program)
     - File: Export to HTML (Shift+Ctrl+E) and Open in Browser
       (Shift+Ctrl+B) in GitHub's style; also without a window:

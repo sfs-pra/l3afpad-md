@@ -511,8 +511,8 @@ void on_help_shortcuts(void)
 		{ N_("Colors"), N_("View -> Midnight Commander Colors: mcedit's colors whatever the GTK theme.") },
 		{ N_("Spaces"), N_("Options -> Trim Trailing Spaces on Save.") },
 		{ N_("Changes"), N_("If another program changes the open file, a bar offers to reload it.") },
-		{ N_("Emoji"), N_("Ctrl+.: a right click on an emoji shows its skin tones; Ctrl+wheel or the buttons "
-			"by the search change the size.") },
+		{ N_("Emoji"), N_("Ctrl+.: the hand by the search sets the skin tone, a right click on an emoji "
+			"its own; Ctrl+wheel or the buttons by the search change the size.") },
 		{ NULL, N_("Files") },
 		{ "<control>N", N_("New window") }, { "<control>O", N_("Open") }, { "<control>S", N_("Save") },
 		{ "<shift><control>S", N_("Save as") }, { "<control>W", N_("Close the file") },

@@ -31,6 +31,8 @@ typedef struct {
 	GSettings *settings;	/* GTK's recent-emoji, shared with GTK's own chooser */
 	gint max_width;
 	gdouble zoom;
+	gunichar tone;		/* skin tone for all, 0 or U+1F3FB..U+1F3FF */
+	GtkWidget *tone_button;
 	gchar **terms;
 } Picker;
 
@@ -81,34 +83,41 @@ static GBytes *load_emoji_data(void)
 	return bytes ? bytes : g_resources_lookup_data("/org/gtk/libgtk/emoji/en.data", 0, NULL);
 }
 
-/* ---- the zoom, kept in ~/.config/emojipicker.conf ---------------------------------------- */
+/* ---- zoom and skin tone, kept in ~/.config/emojipicker.conf ------------------------------ */
 
-static gchar *zoom_file(void)
+static gchar *conf_file(void)
 {
 	return g_build_filename(g_get_user_config_dir(), "emojipicker.conf", NULL);
 }
 
-static gdouble zoom_load(void)
+static void conf_load(gdouble *zoom, gunichar *tone)
 {
 	GKeyFile *kf = g_key_file_new();
-	gchar *path = zoom_file();
-	gdouble zoom = 1.0;
+	gchar *path = conf_file();
 
-	if (g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, NULL))
-		zoom = g_key_file_get_double(kf, "emojipicker", "zoom", NULL);
+	*zoom = 1.0;
+	*tone = 0;
+	if (g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, NULL)) {
+		*zoom = g_key_file_get_double(kf, "emojipicker", "zoom", NULL);
+		*tone = g_key_file_get_integer(kf, "emojipicker", "tone", NULL);
+	}
+	if (*zoom < ZOOM_MIN || *zoom > ZOOM_MAX)
+		*zoom = 1.0;
+	if (*tone < 0x1F3FB || *tone > 0x1F3FF)
+		*tone = 0;
 	g_key_file_free(kf);
 	g_free(path);
-	return zoom >= ZOOM_MIN && zoom <= ZOOM_MAX ? zoom : 1.0;
 }
 
-static void zoom_save(gdouble zoom)
+static void conf_save(gdouble zoom, gunichar tone)
 {
 	GKeyFile *kf = g_key_file_new();
-	gchar *path = zoom_file();
+	gchar *path = conf_file();
 
 	g_mkdir_with_parents(g_get_user_config_dir(), 0700);
 	g_key_file_load_from_file(kf, path, G_KEY_FILE_KEEP_COMMENTS, NULL);
 	g_key_file_set_double(kf, "emojipicker", "zoom", zoom);
+	g_key_file_set_integer(kf, "emojipicker", "tone", tone);
 	g_key_file_save_to_file(kf, path, NULL);
 	g_key_file_free(kf);
 	g_free(path);
@@ -217,6 +226,8 @@ static void add_emoji(Picker *p, gint sec, GVariant *codes, gunichar modifier, c
 {
 	GtkWidget *child = emoji_child(p, codes, modifier, name, keywords);
 
+	if (!child && modifier) /* the font has it, but not in that tone */
+		child = emoji_child(p, codes, 0, name, keywords);
 	if (child)
 		gtk_container_add(GTK_CONTAINER(p->sec[sec].flow), child);
 }
@@ -403,6 +414,95 @@ static void on_flow_long_pressed(GtkGesture *gesture, gdouble x, gdouble y, Pick
 	on_flow_pressed(gesture, 1, x, y, p);
 }
 
+/* ✋ in a skin tone */
+static gchar *hand(gunichar tone)
+{
+	GString *s = g_string_new("\xe2\x9c\x8b");
+
+	g_string_append_unichar(s, tone ? tone : 0xFE0F);
+	return g_string_free(s, FALSE);
+}
+
+/* The tone button's tooltip; it says right click too, as nothing else shows that. The module has
+ * no translations of its own and GTK 3 has none for this: the few languages here, else English. */
+static const gchar *tone_tooltip(void)
+{
+	const gchar *lang = pango_language_to_string(gtk_get_default_language());
+
+	if (g_str_has_prefix(lang, "ru"))
+		return "Оттенок кожи для всех эмодзи. Для одного эмодзи: правая кнопка на нём";
+	if (g_str_has_prefix(lang, "uk"))
+		return "Відтінок шкіри для всіх емодзі. Для одного емодзі: права кнопка на ньому";
+	if (g_str_has_prefix(lang, "be"))
+		return "Адценне скуры для ўсіх эмодзі. Для аднаго эмодзі: правая кнопка на ім";
+	return "Skin tone for all emoji. For one emoji: right click on it";
+}
+
+/* The tone of every emoji that has tones, but the recent ones, which keep theirs. */
+static void set_tone(Picker *p, gunichar tone)
+{
+	gchar *text = hand(tone);
+	gint i;
+
+	p->tone = tone;
+	gtk_button_set_label(GTK_BUTTON(p->tone_button), text);
+	g_free(text);
+	for (i = 1; i < N_SECTIONS; i++) {
+		GList *children = gtk_container_get_children(GTK_CONTAINER(p->sec[i].flow)), *l;
+
+		for (l = children; l; l = l->next) {
+			GVariant *codes = g_object_get_data(G_OBJECT(l->data), "codes");
+
+			if (!has_tones(codes))
+				continue;
+			text = emoji_text(codes, tone);
+			gtk_label_set_text(GTK_LABEL(gtk_bin_get_child(GTK_BIN(l->data))), text);
+			g_object_set_data(G_OBJECT(l->data), "modifier", GUINT_TO_POINTER(tone));
+			g_free(text);
+		}
+		g_list_free(children);
+	}
+	conf_save(p->zoom, tone);
+}
+
+static void on_tone_clicked(GtkButton *button, Picker *p)
+{
+	gtk_popover_popdown(GTK_POPOVER(gtk_widget_get_ancestor(GTK_WIDGET(button), GTK_TYPE_POPOVER)));
+	set_tone(p, GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(button), "tone")));
+}
+
+/* A button with ✋ in the tone; it opens the six to choose from. */
+static GtkWidget *tone_button(Picker *p)
+{
+	GtkWidget *button = gtk_menu_button_new(), *popover = gtk_popover_new(button);
+	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+	gchar *text;
+	gunichar m;
+
+	gtk_button_set_relief(GTK_BUTTON(button), GTK_RELIEF_NONE);
+	gtk_widget_set_focus_on_click(button, FALSE);
+	gtk_widget_set_tooltip_text(button, tone_tooltip());
+	text = hand(p->tone);
+	gtk_button_set_label(GTK_BUTTON(button), text);
+	g_free(text);
+	gtk_menu_button_set_popover(GTK_MENU_BUTTON(button), popover);
+	gtk_container_add(GTK_CONTAINER(popover), box);
+	for (m = 0; m <= 5; m++) {
+		gunichar tone = m ? 0x1F3FA + m : 0;
+		gchar *text = hand(tone);
+		GtkWidget *b = gtk_button_new_with_label(text);
+
+		g_free(text);
+		label_set_zoom(gtk_bin_get_child(GTK_BIN(b)), 1.0);
+		gtk_button_set_relief(GTK_BUTTON(b), GTK_RELIEF_NONE);
+		g_object_set_data(G_OBJECT(b), "tone", GUINT_TO_POINTER(tone));
+		g_signal_connect(b, "clicked", G_CALLBACK(on_tone_clicked), p);
+		gtk_box_pack_start(GTK_BOX(box), b, FALSE, FALSE, 0);
+	}
+	gtk_widget_show_all(box);
+	return button;
+}
+
 /* ---- zoom ------------------------------------------------------------------------------- */
 
 static void set_zoom(Picker *p, gdouble zoom)
@@ -420,7 +520,7 @@ static void set_zoom(Picker *p, gdouble zoom)
 			label_set_zoom(gtk_bin_get_child(GTK_BIN(l->data)), zoom);
 		g_list_free(children);
 	}
-	zoom_save(zoom);
+	conf_save(zoom, p->tone);
 }
 
 static void on_zoom_clicked(GtkButton *button, Picker *p)
@@ -588,7 +688,7 @@ static Picker *picker_new(GtkWidget *container)
 		p->settings = g_settings_new("org.gtk.Settings.EmojiChooser");
 		g_settings_schema_unref(schema);
 	}
-	p->zoom = zoom_load();
+	conf_load(&p->zoom, &p->tone);
 	gtk_style_context_add_class(gtk_widget_get_style_context(container), "emoji-picker");
 	g_signal_connect(container, "key-press-event", G_CALLBACK(on_key_press), p);
 	vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -602,6 +702,8 @@ static Picker *picker_new(GtkWidget *container)
 	g_signal_connect(p->search, "search-changed", G_CALLBACK(on_search_changed), p);
 	g_signal_connect(p->search, "activate", G_CALLBACK(on_search_activate), p);
 	g_signal_connect(p->search, "insert-emoji", G_CALLBACK(on_search_insert_emoji), NULL);
+	p->tone_button = tone_button(p);
+	gtk_box_pack_start(GTK_BOX(top), p->tone_button, FALSE, FALSE, 0);
 	for (i = -1; i <= 1; i += 2) { /* zoom out, zoom in */
 		GtkWidget *button = flat_button(i < 0 ? "zoom-out-symbolic" : "zoom-in-symbolic");
 
@@ -671,7 +773,7 @@ static Picker *picker_new(GtkWidget *container)
 		const gchar **words = g_variant_get_strv(keywords, NULL);
 
 		if (section_of_group(group) > 0)
-			add_emoji(p, section_of_group(group), codes, 0, name, words);
+			add_emoji(p, section_of_group(group), codes, has_tones(codes) ? p->tone : 0, name, words);
 		g_free(words);
 		g_variant_unref(keywords);
 		g_variant_unref(codes);

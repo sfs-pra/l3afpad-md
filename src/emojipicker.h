@@ -7,9 +7,9 @@
  *  translations, keeps the recently used ones in GTK's own setting, and needs
  *  nothing else: copy emojipicker.c and emojipicker.h into another program.
  *
- *  Right click (or the Menu key, or a long press) on an emoji that has skin tones
- *  shows them. Ctrl+wheel, Ctrl+plus/minus/0 and the buttons by the search zoom;
- *  the size is kept in ~/.config/emojipicker.conf for every program using this.
+ *  The hand by the search sets the skin tone of all emoji that have tones; a right
+ *  click (or the Menu key, or a long press) on one shows its tones. Ctrl+wheel, Ctrl+plus/minus/0 and the buttons by the search zoom;
+ *  size and tone are kept in ~/.config/emojipicker.conf for every program using this.
  *
  *  This program is free software; you can redistribute it and/or modify
  *  it under the terms of the GNU General Public License as published by
