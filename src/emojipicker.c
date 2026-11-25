@@ -585,12 +585,10 @@ static const gchar *tone_tooltip(void)
 /* The tone of every emoji that has tones, but the recent ones, which keep theirs. */
 static void set_tone(Picker *p, gunichar tone)
 {
-	gchar *text = hand(tone);
+	gchar *text;
 	gint i;
 
 	p->tone = tone;
-	gtk_button_set_label(GTK_BUTTON(p->tone_button), text);
-	g_free(text);
 	for (i = 1; i < N_SECTIONS; i++) { /* the emoji ones */
 		GList *children = gtk_container_get_children(GTK_CONTAINER(p->sec[i].flow)), *l;
 
@@ -618,20 +616,28 @@ static void on_tone_clicked(GtkButton *button, Picker *p)
 	set_tone(p, GPOINTER_TO_UINT(g_object_get_data(G_OBJECT(button), "tone")));
 }
 
-/* A button with ✋ in the tone; it opens the six to choose from. */
+/* A monochrome theme icon (or GTK's own), the first of `icons` there is; else `text`. */
+static GtkWidget *icon_or_text(const gchar * const *icons, const gchar *text)
+{
+	for (; *icons; icons++)
+		if (gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), *icons))
+			return gtk_image_new_from_icon_name(*icons, GTK_ICON_SIZE_BUTTON);
+	return gtk_label_new(text);
+}
+
+/* A button with a hand (GTK's own icon); it opens the six tones to choose from. */
 static GtkWidget *tone_button(Picker *p)
 {
 	GtkWidget *button = gtk_menu_button_new(), *popover = gtk_popover_new(button);
 	GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-	gchar *text;
 	gunichar m;
 
 	gtk_button_set_relief(GTK_BUTTON(button), GTK_RELIEF_NONE);
 	gtk_widget_set_focus_on_click(button, FALSE);
 	gtk_widget_set_tooltip_text(button, tone_tooltip());
-	text = hand(p->tone);
-	gtk_button_set_label(GTK_BUTTON(button), text);
-	g_free(text);
+	gtk_container_remove(GTK_CONTAINER(button), gtk_bin_get_child(GTK_BIN(button))); /* the arrow */
+	gtk_container_add(GTK_CONTAINER(button), icon_or_text((const gchar *[]){ "emoji-body-symbolic", NULL },
+		"\xe2\x9c\x8b")); /* ✋ */
 	gtk_menu_button_set_popover(GTK_MENU_BUTTON(button), popover);
 	gtk_container_add(GTK_CONTAINER(popover), box);
 	for (m = 0; m <= 5; m++) {
@@ -883,7 +889,11 @@ static Picker *picker_new(GtkWidget *container)
 		if (i < N_SECTIONS) /* emoji: GTK's titles and icons */
 			button = flat_button(groups[i].icon);
 		else if (i == N_SECTIONS) { /* symbols: one button to the first of them */
-			button = gtk_button_new_with_label("\xce\xa9"); /* Ω */
+			button = gtk_button_new();
+			gtk_container_add(GTK_CONTAINER(button), icon_or_text((const gchar *[]){
+				"accessories-character-map-symbolic", "font-x-generic-symbolic", NULL }, "\xce\xa9")); /* Ω */
+			gtk_widget_set_tooltip_text(button, russian() ? "Символы: стрелки, математика, буквы, валюты…"
+				: "Symbols: arrows, math, letters, currencies…");
 			gtk_button_set_relief(GTK_BUTTON(button), GTK_RELIEF_NONE);
 			gtk_widget_set_focus_on_click(button, FALSE);
 		}
