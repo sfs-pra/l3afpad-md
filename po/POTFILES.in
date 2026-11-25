@@ -1,6 +1,7 @@
 src/main.c
 src/window.c
 src/menu.c
+src/statusbar.c
 src/callback.c
 src/view.c
 src/font.c

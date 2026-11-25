@@ -524,6 +524,9 @@ void on_help_shortcuts(void)
 		{ "<shift><control>G", N_("Find previous (also Shift+F3)") }, { "<control>H", N_("Replace (also Ctrl+R)") },
 		{ "<control>J", N_("Go to line") },
 		{ "<control>period", N_("Insert an emoji (also Ctrl+;)") },
+		{ "<control>slash", N_("Comment or uncomment the lines (# or // by the language, <!-- --> in Markdown)") },
+		{ "<control>D", N_("Duplicate the line or the selected lines") },
+		{ N_("Alt+Up, Down"), N_("Move the line or the selected lines up or down") },
 		{ NULL, N_("Window") },
 		{ "<control>M", N_("Hide or show the menu bar") }, { "<control>T", N_("Always on top") },
 		{ NULL, N_("Markdown: view") },
@@ -543,6 +546,8 @@ void on_help_shortcuts(void)
 		{ N_("Tab, Shift+Tab"), N_("In a table: the next or previous cell") },
 		{ "<shift><control>T", N_("Align the table") },
 		{ N_("Shift+Alt+Left, Right"), N_("In a table: move the column") },
+		{ N_("*, _, `, [, (, \", <"), N_("Typed over selected text: wrap it (** and such: type twice)") },
+		{ N_("Ctrl+V"), N_("An address pasted over selected text: a link [text](address)") },
 		{ N_("Ctrl+V"), N_("An image on the clipboard: saved next to the document and inserted") },
 		{ N_("Click"), N_("In the preview: the editor's cursor goes there") },
 	};

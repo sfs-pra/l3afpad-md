@@ -344,6 +344,31 @@ void on_md_image(void)
 
 /* Ctrl+V with an image (a screenshot) on the clipboard: saved as images/<document>-N.png next
  * to the document and inserted. Text on the clipboard is pasted as usual. */
+/* An address pasted over selected text makes a link of it: [text](address). */
+static gboolean paste_link(GtkClipboard *clipboard)
+{
+	GtkTextIter s, e;
+	gchar *url, *sel, *link;
+	gboolean done = FALSE;
+
+	if (!gtk_text_buffer_get_selection_bounds(BUFFER, &s, &e) || !(url = gtk_clipboard_wait_for_text(clipboard)))
+		return FALSE;
+	g_strstrip(url);
+	if ((g_str_has_prefix(url, "http://") || g_str_has_prefix(url, "https://") || g_str_has_prefix(url, "ftp://")
+	     || g_str_has_prefix(url, "mailto:")) && !strpbrk(url, " \t\n")) {
+		sel = gtk_text_buffer_get_text(BUFFER, &s, &e, FALSE);
+		if (!strchr(sel, '\n')) {
+			link = g_strdup_printf("[%s](%s)", sel, url);
+			replace_range(gtk_text_iter_get_offset(&s), gtk_text_iter_get_offset(&e), link);
+			g_free(link);
+			done = TRUE;
+		}
+		g_free(sel);
+	}
+	g_free(url);
+	return done;
+}
+
 static void cb_paste(GtkTextView *view)
 {
 	GtkClipboard *clipboard = gtk_widget_get_clipboard(GTK_WIDGET(view), GDK_SELECTION_CLIPBOARD);
@@ -352,6 +377,10 @@ static void cb_paste(GtkTextView *view)
 	GError *error = NULL;
 	gchar *dir, *stem, *path = NULL, *rel;
 
+	if (active && gtk_clipboard_wait_is_text_available(clipboard) && paste_link(clipboard)) {
+		g_signal_stop_emission_by_name(view, "paste-clipboard");
+		return;
+	}
 	if (!active || gtk_clipboard_wait_is_text_available(clipboard) || !gtk_clipboard_wait_is_image_available(clipboard))
 		return;
 	g_signal_stop_emission_by_name(view, "paste-clipboard");
@@ -630,6 +659,103 @@ void on_md_rule(void)
 		select_range(line_start(line + 3), line_start(line + 3));
 	}
 	g_free(t);
+}
+
+/* ---- table of contents ------------------------------------------------------------------- */
+
+#define TOC_START "<!-- toc -->"
+#define TOC_END "<!-- /toc -->"
+
+/* A heading's text as the preview and the HTML show it, for its anchor: without the marks of
+ * emphasis and code, a link's address dropped. */
+static gchar *heading_plain(const gchar *s)
+{
+	GString *out = g_string_new(NULL);
+
+	for (; *s; s++) {
+		const gchar *close;
+
+		if (*s == '*' || *s == '_' || *s == '`' || *s == '~')
+			continue;
+		if (*s == ']' && s[1] == '(' && (close = strchr(s, ')'))) {
+			s = close;
+			continue;
+		}
+		if (*s != '[')
+			g_string_append_c(out, *s);
+	}
+	return g_string_free(out, FALSE);
+}
+
+/* Markdown -> Insert Table of Contents: a list of links to the headings, nested by level, after
+ * the title (a first-line level 1 heading) or at the start; between <!-- toc --> marks, so
+ * that the command again brings it up to date in place. */
+void on_md_toc(void)
+{
+	GHashTable *used = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
+	GString *toc = g_string_new(TOC_START "\n");
+	gint lines = gtk_text_buffer_get_line_count(BUFFER), toc_first = -1, toc_last = -1, after = -1, top = 7;
+	gboolean fence = FALSE, title = FALSE, first_text = TRUE;
+	GPtrArray *found = g_ptr_array_new_with_free_func(g_free); /* "level\ttext\tslug", after the place */
+
+	for (gint line = 0; line < lines; line++) {
+		gchar *t = line_text(line), *s = t + strspn(t, " ");
+		gint level = strspn(s, "#");
+
+		if (g_str_has_prefix(s, TOC_START) && toc_first < 0)
+			toc_first = line;
+		else if (toc_first >= 0 && toc_last < 0 && g_str_has_prefix(s, TOC_END))
+			toc_last = line;
+		if (g_str_has_prefix(s, "```") || g_str_has_prefix(s, "~~~"))
+			fence = !fence;
+		else if (!fence && level >= 1 && level <= 6 && (s[level] == ' ' || !s[level])) {
+			gchar *text = g_strstrip(g_strdup(s + level)), *plain, *slug;
+
+			while (*text && text[strlen(text) - 1] == '#') /* closing #s */
+				text[strlen(text) - 1] = '\0';
+			g_strstrip(text);
+			plain = heading_plain(text);
+			slug = mdhtml_slug(plain, used); /* numbered like the HTML and the preview do */
+			if (first_text && level == 1 && !title) {
+				title = TRUE;
+				after = line;
+			} else {
+				g_ptr_array_add(found, g_strdup_printf("%d\t%s\t%s", level, text, slug));
+				top = MIN(top, level);
+			}
+			g_free(slug);
+			g_free(plain);
+			g_free(text);
+		}
+		if (*g_strstrip(t))
+			first_text = FALSE;
+		g_free(t);
+	}
+	for (guint i = 0; i < found->len; i++) {
+		gchar **f = g_strsplit(found->pdata[i], "\t", 3);
+
+		for (gint d = atoi(f[0]) - top; d > 0; d--)
+			g_string_append(toc, "  ");
+		g_string_append_printf(toc, "- [%s](#%s)\n", f[1], f[2]);
+		g_strfreev(f);
+	}
+	g_string_append(toc, TOC_END);
+	if (!found->len)
+		run_dialog_message(pub->mw->window, GTK_MESSAGE_INFO, "%s", _("There are no headings for a table of contents."));
+	else if (toc_first >= 0 && toc_last > toc_first) /* brought up to date */
+		replace_range(line_start(toc_first), line_end(toc_last), toc->str);
+	else if (after >= 0) { /* after the title */
+		gchar *text = g_strconcat("\n\n", toc->str, NULL);
+		replace_range(line_end(after), line_end(after), text);
+		g_free(text);
+	} else {
+		gchar *text = g_strconcat(toc->str, "\n\n", NULL);
+		replace_range(0, 0, text);
+		g_free(text);
+	}
+	g_ptr_array_free(found, TRUE);
+	g_string_free(toc, TRUE);
+	g_hash_table_destroy(used);
 }
 
 /* ---- tables ------------------------------------------------------------------------------ */
@@ -1175,8 +1301,29 @@ gboolean mdtools_key_press(GtkWidget *view, GdkEventKey *event)
 			return TRUE;
 		}
 	}
-	if (gtk_text_buffer_get_selection_bounds(BUFFER, &iter, &sel))
+	if (gtk_text_buffer_get_selection_bounds(BUFFER, &iter, &sel)) {
+		/* a mark typed over a selection wraps it: *text*, `text`, [text]...; the text stays
+		 * selected, so ** is two of them */
+		static const gchar *pairs[][2] = { { "*", "*" }, { "_", "_" }, { "`", "`" }, { "~", "~" },
+			{ "[", "]" }, { "(", ")" }, { "\"", "\"" }, { "<", ">" } };
+		gunichar c = gdk_keyval_to_unicode(event->keyval);
+
+		for (guint i = 0; c && !(mods & (GDK_CONTROL_MASK | GDK_MOD1_MASK)) && i < G_N_ELEMENTS(pairs); i++)
+			if (c == (gunichar)pairs[i][0][0]) {
+				gint s = gtk_text_iter_get_offset(&iter), e = gtk_text_iter_get_offset(&sel);
+				gchar *inner = gtk_text_buffer_get_text(BUFFER, &iter, &sel, FALSE);
+				gchar *text = g_strconcat(pairs[i][0], inner, pairs[i][1], NULL);
+
+				replace_range(s, e, text);
+				gtk_text_buffer_get_iter_at_offset(BUFFER, &iter, s + 1);
+				gtk_text_buffer_get_iter_at_offset(BUFFER, &sel, e + 1);
+				gtk_text_buffer_select_range(BUFFER, &iter, &sel);
+				g_free(text);
+				g_free(inner);
+				return TRUE;
+			}
 		return FALSE;
+	}
 	if (event->keyval != GDK_KEY_Return && event->keyval != GDK_KEY_KP_Enter
 		&& event->keyval != GDK_KEY_Tab && event->keyval != GDK_KEY_ISO_Left_Tab)
 		return FALSE;

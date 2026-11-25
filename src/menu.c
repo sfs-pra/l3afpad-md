@@ -45,6 +45,10 @@ static GtkActionEntry menu_items[] =
 	{ "Delete", "edit-delete", N_("_Delete"), NULL, NULL, G_CALLBACK(on_edit_delete) },
 	{ "SelectAll", NULL, N_("Select _All"), "<control>A", NULL, G_CALLBACK(on_edit_select_all) },
 	{ "Emoji", "face-smile", N_("Insert _Emoji..."), "<control>period", NULL, G_CALLBACK(on_edit_emoji) },
+	{ "Comment", NULL, N_("Toggle _Comment"), "<control>slash", NULL, G_CALLBACK(on_edit_comment) },
+	{ "Duplicate", NULL, N_("D_uplicate Line"), "<control>D", NULL, G_CALLBACK(on_edit_duplicate) },
+	{ "MoveUp", NULL, N_("Move Line _Up"), "<alt>Up", NULL, G_CALLBACK(on_edit_move_up) },
+	{ "MoveDown", NULL, N_("Move Line Do_wn"), "<alt>Down", NULL, G_CALLBACK(on_edit_move_down) },
 	{ "Find", "edit-find", N_("_Find..."), "<control>F", NULL, G_CALLBACK(on_search_find) },
 	{ "FindNext", NULL, N_("Find _Next"), "<control>G", NULL, G_CALLBACK(on_search_find_next) },
 	{ "FindPrevious", NULL, N_("Find _Previous"), "<shift><control>G", NULL, G_CALLBACK(on_search_find_previous) },
@@ -65,6 +69,7 @@ static GtkToggleActionEntry toggle_entries[] =
 {
 	{ "WordWrap", NULL, N_("_Word Wrap"), NULL, NULL, G_CALLBACK (on_option_word_wrap), FALSE },
 	{ "LineNumbers", NULL, N_("_Line Numbers"), NULL, NULL, G_CALLBACK (on_option_line_numbers), FALSE },
+	{ "StatusBar", NULL, N_("Status _Bar"), NULL, NULL, G_CALLBACK (on_option_statusbar), FALSE },
 	{ "SyntaxHighlight", NULL, N_("S_yntax Highlight"), NULL, NULL, G_CALLBACK (on_option_syntax_highlight), FALSE },
 	{ "AutoIndent", NULL, N_("_Auto Indent"), NULL, NULL, G_CALLBACK (on_option_auto_indent), FALSE },
 	{ "TrimSpaces", NULL, N_("_Trim Trailing Spaces on Save"), NULL, NULL, NULL, FALSE }, /* read on saving */
@@ -168,6 +173,7 @@ static GtkActionEntry markdown_items[] =
 	{ "MdWarning", NULL, N_("_Warning"), NULL, NULL, G_CALLBACK(on_md_note) },
 	{ "MdCodeBlock", NULL, N_("Code Bl_ock"), NULL, NULL, G_CALLBACK(on_md_code_block) },
 	{ "MdRule", "list-remove", N_("Horizontal _Rule"), NULL, NULL, G_CALLBACK(on_md_rule) },
+	{ "MdToc", "accessories-dictionary", N_("Insert Table o_f Contents"), NULL, NULL, G_CALLBACK(on_md_toc) },
 	{ "MdTable", "x-office-spreadsheet", N_("Insert T_able..."), NULL, NULL, G_CALLBACK(on_md_table) },
 	{ "MdAlignTable", "format-justify-fill", N_("Ali_gn Table"), "<shift><control>T", NULL, G_CALLBACK(on_md_align_table) },
 	{ "MdTableRow", NULL, N_("Add Table Ro_w"), NULL, NULL, G_CALLBACK(on_md_table_add_row) }, /* also Ctrl+Enter in a table */
@@ -212,6 +218,7 @@ static const gchar *markdown_icons[][4] = {
 	{ "MdTable", "x-office-spreadsheet", "view-grid", "▦" },
 	{ "MdAlignTable", "format-justify-fill", "format-justify-left", "▤" },
 	{ "MdGotoHeading", "go-jump", NULL, "§" },
+	{ "MdToc", "accessories-dictionary", "text-x-generic", "TOC" },
 };
 
 /* `name` + "-symbolic" if the theme (or Adwaita behind it) has it, else NULL. */
@@ -240,6 +247,20 @@ static GtkRadioActionEntry markdown_layouts[] =
 };
 
 static GtkActionGroup *markdown_actions;
+
+/* The Markdown commands that change the text, off while the preview replaces the editor (they
+ * would change it unseen); the views, Go to Heading and the export stay. */
+void menu_set_markdown_editing(gboolean on)
+{
+	static const gchar *keep[] = { "MdGotoHeading", "MdBrowser", "MdExportHtml", NULL };
+
+	G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+	for (guint i = 0; i < G_N_ELEMENTS(markdown_items); i++)
+		if (markdown_items[i].callback && !g_strv_contains(keep, markdown_items[i].name))
+			gtk_action_set_sensitive(gtk_action_group_get_action(markdown_actions, markdown_items[i].name), on);
+	gtk_action_set_sensitive(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Edit/Emoji"), on);
+	G_GNUC_END_IGNORE_DEPRECATIONS
+}
 
 void menu_set_markdown_sensitive(gboolean sensitive)
 {
@@ -284,6 +305,11 @@ static const gchar *ui_info =
 "      <separator/>"
 "      <menuitem action='SelectAll'/>"
 "      <separator/>"
+"      <menuitem action='Comment'/>"
+"      <menuitem action='Duplicate'/>"
+"      <menuitem action='MoveUp'/>"
+"      <menuitem action='MoveDown'/>"
+"      <separator/>"
 "      <menuitem action='Emoji'/>"
 "    </menu>"
 "    <menu action='Search'>"
@@ -307,6 +333,7 @@ static const gchar *ui_info =
 "      <separator/>"
 "      <menuitem action='WordWrap'/>"
 "      <menuitem action='LineNumbers'/>"
+"      <menuitem action='StatusBar'/>"
 "      <menuitem action='SyntaxHighlight'/>"
 "      <menu action='McColors'>"
 "        <menuitem action='McOff'/>"
@@ -344,6 +371,7 @@ static const gchar *ui_info =
 "      <menuitem action='MdCodeBlock'/>"
 "      <separator/>"
 "      <menuitem action='MdRule'/>"
+"      <menuitem action='MdToc'/>"
 "      <menu action='MdTableMenu'>"
 "        <menuitem action='MdTable'/>"
 "        <separator/>"
@@ -416,6 +444,7 @@ static const gchar *ui_info =
 "    <toolitem action='MdTable'/>"
 "    <toolitem action='MdAlignTable'/>"
 "    <toolitem action='MdGotoHeading'/>"
+"    <toolitem action='MdToc'/>"
 "  </toolbar>"
 "</ui>";
 

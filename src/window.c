@@ -96,11 +96,13 @@ MainWin *create_main_window(void)
 	gtk_box_pack_start(GTK_BOX(hbox), mdtools_outline_create(), FALSE, FALSE, 0);
 	gtk_box_pack_start(GTK_BOX(hbox), paned, TRUE, TRUE, 0);
 	gtk_box_pack_start(GTK_BOX(vbox), hbox, TRUE, TRUE, 0);
+	gtk_box_pack_start(GTK_BOX(vbox), statusbar_create(), FALSE, FALSE, 0); /* View -> Status Bar */
 
 	mw->view = create_text_view();
 	gtk_widget_set_margin_end(mw->view, 12);
 	gtk_container_add(GTK_CONTAINER(sw), mw->view);
 	mw->buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(mw->view));
+	statusbar_attach(mw->buffer);
 	gtk_widget_grab_focus(mw->view); /* not the Markdown toolbar */
 	gtk_paned_pack2(GTK_PANED(paned), mdpreview_create(), TRUE, FALSE);
 

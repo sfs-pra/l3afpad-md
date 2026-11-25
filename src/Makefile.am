@@ -26,6 +26,8 @@ l3afpad_SOURCES = \
 	filewatch.h filewatch.c \
 	mdlive.h mdlive.c \
 	emojipicker.h emojipicker.c emojisymbols.h \
+	statusbar.h statusbar.c \
+	linetools.h linetools.c \
 	md4c/md4c.h md4c/md4c.c \
 	md4c/md4c-html.h md4c/md4c-html.c \
 	md4c/entity.h md4c/entity.c \

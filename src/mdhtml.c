@@ -28,6 +28,7 @@
 #include <string.h>
 #include "l3afpad.h"
 #include "md4c/md4c-html.h"
+#include "highlight/highlight.h"
 
 static const char github_css[] =
 #include "github-markdown-css/github-markdown.css.h"
@@ -42,11 +43,99 @@ static const char page_css[] =
 	".markdown-body div[class^=\"admonition-\"] { padding: 0 1em; margin-bottom: 16px; border-left: .25em solid #1f6feb; }\n"
 	".markdown-body .admonition-warning, .markdown-body .admonition-caution { border-left-color: #d29922 !important; }\n"
 	".markdown-body .admonition-tip { border-left-color: #1a7f37 !important; }\n"
-	".markdown-body .admonition-title { font-weight: 600; text-transform: capitalize; margin: .5em 0 0; }\n";
+	".markdown-body .admonition-title { font-weight: 600; text-transform: capitalize; margin: .5em 0 0; }\n"
+	/* code blocks highlighted as in the editor: Atom One Light, base16-ocean when dark */
+	".markdown-body .hl-1 { color: #a626a4; } .markdown-body .hl-2 { color: #50a14f; }\n"
+	".markdown-body .hl-3 { color: #a0a1a7; font-style: italic; } .markdown-body .hl-4 { color: #986801; }\n"
+	".markdown-body .hl-5 { color: #e45649; } .markdown-body .hl-6 { color: #4078f2; }\n"
+	"@media (prefers-color-scheme: dark) {\n"
+	" .markdown-body .hl-1 { color: #b48ead; } .markdown-body .hl-2 { color: #a3be8c; }\n"
+	" .markdown-body .hl-3 { color: #65737e; } .markdown-body .hl-4 { color: #d08770; }\n"
+	" .markdown-body .hl-5 { color: #bf616a; } .markdown-body .hl-6 { color: #8fa1b3; }\n}\n";
 
 static void append(const MD_CHAR *text, MD_SIZE size, void *data)
 {
 	g_string_append_len(data, text, size);
+}
+
+/* `text` with &amp; &lt; &gt; &quot; back to characters (md4c escapes only these). */
+static gchar *unescape(const gchar *text, gsize len)
+{
+	static const gchar *entities[][2] = {{"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}};
+	GString *out = g_string_new(NULL);
+
+	for (gsize i = 0; i < len; i++) {
+		guint e;
+
+		for (e = 0; text[i] == '&' && e < G_N_ELEMENTS(entities); e++)
+			if (!strncmp(text + i, entities[e][0], strlen(entities[e][0])))
+				break;
+		if (text[i] == '&' && e < G_N_ELEMENTS(entities)) {
+			g_string_append(out, entities[e][1]);
+			i += strlen(entities[e][0]) - 1;
+		} else
+			g_string_append_c(out, text[i]);
+	}
+	return g_string_free(out, FALSE);
+}
+
+static void append_escaped(GString *out, const gchar *text, gsize len)
+{
+	gchar *e = g_markup_escape_text(text, len);
+
+	g_string_append(out, e);
+	g_free(e);
+}
+
+/* md4c's <pre><code class="language-sh"> blocks colored by the highlight module, as in the
+ * editor and the preview: spans of class hl-1 (keyword) .. hl-6 (function). */
+static void highlight_code(GString *html)
+{
+	static const gchar open[] = "<pre><code class=\"language-";
+	gsize at = 0;
+
+	while (at < html->len) {
+		gchar *start = strstr(html->str + at, open), *lang_end, *close;
+		hl_lang lang;
+
+		if (!start || !(lang_end = strstr(start + strlen(open), "\">")) || !(close = strstr(lang_end, "</code></pre>")))
+			break;
+		{
+			gchar *name = g_strndup(start + strlen(open), lang_end - start - strlen(open));
+			lang = hl_lang_from_name(name);
+			g_free(name);
+		}
+		at = close - html->str;
+		if (lang != HL_LANG_NONE) {
+			gsize code_at = lang_end + 2 - html->str;
+			gchar *code = unescape(lang_end + 2, close - lang_end - 2), **lines = g_strsplit(code, "\n", -1);
+			GString *out = g_string_new(NULL);
+			gint state = 0;
+
+			for (gint i = 0; lines[i]; i++) {
+				hl_span spans[256];
+				size_t n = hl_line(lang, lines[i], strlen(lines[i]), &state, spans, G_N_ELEMENTS(spans)), pos = 0;
+
+				if (i)
+					g_string_append_c(out, '\n');
+				for (size_t k = 0; k < n; k++) {
+					append_escaped(out, lines[i] + pos, spans[k].start - pos);
+					g_string_append_printf(out, "<span class=\"hl-%d\">", spans[k].kind);
+					append_escaped(out, lines[i] + spans[k].start, spans[k].length);
+					g_string_append(out, "</span>");
+					pos = spans[k].start + spans[k].length;
+				}
+				append_escaped(out, lines[i] + pos, strlen(lines[i]) - pos);
+			}
+			g_string_erase(html, code_at, at - code_at);
+			g_string_insert(html, code_at, out->str);
+			at = code_at + out->len;
+			g_string_free(out, TRUE);
+			g_strfreev(lines);
+			g_free(code);
+		}
+		at += strlen("</code></pre>");
+	}
 }
 
 /* id="anchor" on md4c's <h1>..<h6>, as GitHub names them, so links to "#anchor" work. */
@@ -115,6 +204,7 @@ static gchar *page_html(const gchar *text, const gchar *name, const gchar *base_
 		github_css, page_css);
 	md_html(md, strlen(md), append, out,
 		MD_DIALECT_GITHUB | MD_FLAG_HIGHLIGHT | MD_FLAG_LATEXMATHSPANS | MD_FLAG_WIKILINKS, 0);
+	highlight_code(out);
 	add_heading_ids(out);
 	g_string_append(out, "</body>\n</html>\n");
 	g_free(title);

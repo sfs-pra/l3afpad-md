@@ -57,6 +57,9 @@ Features
     diff/patch and Makefiles; colors follow a light or dark GTK theme;
     the language menu at the right of the menu bar shows and changes the
     language; View -> Syntax Highlight turns it off
+  * View -> Status Bar: line, column, words, character set
+  * Edit -> Toggle Comment (Ctrl+/: # or // by the language, <!-- --> in
+    Markdown), Duplicate Line (Ctrl+D), Move Line Up/Down (Alt+Up/Down)
   * Options -> Trim Trailing Spaces on Save (off by default; not in diffs,
     nor Markdown line breaks)
   * View -> Midnight Commander Colors: the text area and the Markdown
@@ -93,6 +96,12 @@ Features
     - a pasted screenshot is saved as images/<document>-N.png, image
       files dropped on the text are inserted
     - Search -> Go to Heading (Shift+Ctrl+J)
+    - Markdown -> Insert Table of Contents: links to the headings after
+      the title, between <!-- toc --> marks; again, it is brought up to date
+    - * _ ` ~ [ ( " < typed over selected text wrap it; an address pasted
+      over selected text makes a link [text](address)
+    - code blocks highlighted in the HTML export, Open in Browser and
+      --html, as in the editor (light and dark)
   * Help -> Quick Help (F1): tips (getting a PDF, the language menu, fonts...)
     and the keyboard shortcuts
 

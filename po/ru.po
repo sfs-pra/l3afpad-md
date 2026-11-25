@@ -912,6 +912,51 @@ msgstr "_Просмотр"
 msgid "Preview instead of the editor"
 msgstr "Просмотр вместо редактора"
 
+msgid "Toggle _Comment"
+msgstr "_Закомментировать или раскомментировать"
+
+msgid "D_uplicate Line"
+msgstr "Ду_блировать строку"
+
+msgid "Move Line _Up"
+msgstr "Переместить строку вв_ерх"
+
+msgid "Move Line Do_wn"
+msgstr "Переместить строку вн_из"
+
+msgid "Status _Bar"
+msgstr "Строка состо_яния"
+
+msgid "Line %d, Column %d  |  Words: %d  |  %s"
+msgstr "Строка %d, столбец %d  |  Слов: %d  |  %s"
+
+msgid "Comment or uncomment the lines (# or // by the language, <!-- --> in Markdown)"
+msgstr "Закомментировать или раскомментировать строки (# или // по языку, <!-- --> в Markdown)"
+
+msgid "Duplicate the line or the selected lines"
+msgstr "Дублировать строку или выделенные строки"
+
+msgid "Alt+Up, Down"
+msgstr "Alt+вверх, вниз"
+
+msgid "Move the line or the selected lines up or down"
+msgstr "Переместить строку или выделенные строки вверх или вниз"
+
+msgid "*, _, `, [, (, \", <"
+msgstr "*, _, `, [, (, \", <"
+
+msgid "Typed over selected text: wrap it (** and such: type twice)"
+msgstr "Набранный поверх выделенного текста: обернуть его (** и т. п.: набрать дважды)"
+
+msgid "An address pasted over selected text: a link [text](address)"
+msgstr "Адрес, вставленный поверх выделенного текста: ссылка [текст](адрес)"
+
+msgid "Insert Table o_f Contents"
+msgstr "Вставить _оглавление"
+
+msgid "There are no headings for a table of contents."
+msgstr "В документе нет заголовков для оглавления."
+
 #~ msgid "Fo_rmat"
 #~ msgstr "Фор_мат"
 

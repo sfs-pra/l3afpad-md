@@ -66,6 +66,8 @@
 #include "filewatch.h"
 #include "mdlive.h"
 #include "emojipicker.h"
+#include "statusbar.h"
+#include "linetools.h"
 #include "selector.h"
 #include "file.h"
 #include "encoding.h"

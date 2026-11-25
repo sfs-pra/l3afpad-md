@@ -49,6 +49,7 @@ typedef struct {
 	gboolean mdlive;                 /* View -> Formatted Editing */
 	gchar *mdfont;                   /* View -> Markdown Font, "" for the default */
 	gboolean trimspaces;             /* Options -> Trim Trailing Spaces on Save */
+	gboolean statusbar;              /* View -> Status Bar */
 } Conf;
 
 static void load_config_file(Conf *conf)
@@ -115,6 +116,8 @@ static void load_config_file(Conf *conf)
 			}
 			if (fgets(buf, sizeof(buf), fp))
 				conf->trimspaces = atoi(buf);
+			if (fgets(buf, sizeof(buf), fp))
+				conf->statusbar = atoi(buf);
 		}
 		g_strfreev(num);
 	}
@@ -130,7 +133,7 @@ void save_config_file(void)
 	gchar *fontname;
 	gboolean wordwrap, linenumbers, autoindent, autosave, autosavesamedir, focussave, syntaxhighlight;
 	gint mccolors;
-	gboolean mdsplit, mdsplitbelow, mdoutline, mdlive, trimspaces;
+	gboolean mdsplit, mdsplitbelow, mdoutline, mdlive, trimspaces, statusbar;
 
 	gtk_window_get_size(GTK_WINDOW(pub->mw->window), &width, &height);
 	fontname = g_strdup(font_get_editor()); /* not the one Formatted Editing shows */
@@ -161,6 +164,8 @@ void save_config_file(void)
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdLive")));
 	trimspaces = gtk_toggle_action_get_active(
 		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/Options/TrimSpaces")));
+	statusbar = gtk_toggle_action_get_active(
+		GTK_TOGGLE_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/StatusBar")));
 	mdsplitbelow = gtk_radio_action_get_current_value(
 		GTK_RADIO_ACTION(gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/MdSplitLayout/MdSplitRight")));
 	tabwidth = get_current_tab_width();
@@ -209,6 +214,7 @@ void save_config_file(void)
 	fprintf(fp, "%d\n", mdlive);
 	fprintf(fp, "%s\n", font_get_markdown());
 	fprintf(fp, "%d\n", trimspaces);
+	fprintf(fp, "%d\n", statusbar);
 	fclose(fp);
 
 	g_free(fontname);
@@ -333,6 +339,7 @@ gint main(gint argc, gchar **argv)
 	conf->wordwrap    = FALSE;
 	conf->linenumbers = FALSE;
 	conf->autoindent  = FALSE;
+	conf->statusbar   = TRUE;
 	conf->focussave   = FALSE;
 	conf->tabwidth    = get_current_tab_width();
 	conf->autosave    = FALSE;
@@ -403,6 +410,9 @@ gint main(gint argc, gchar **argv)
 	gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(
 		gtk_ui_manager_get_widget(pub->mw->menubar, "/M/Options/TrimSpaces")),
 		conf->trimspaces);
+	gtk_toggle_action_set_active(GTK_TOGGLE_ACTION(
+		gtk_ui_manager_get_action(pub->mw->menubar, "/M/View/StatusBar")), conf->statusbar);
+	statusbar_show(conf->statusbar); /* also when it is off: the toggle did not change */
 
 	gtk_widget_show_all(pub->mw->window);
 	g_free(conf->fontname);

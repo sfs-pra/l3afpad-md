@@ -1655,6 +1655,7 @@ void mdpreview_show(gboolean on)
 	if (on == replace)
 		return;
 	replace = on;
+	menu_set_markdown_editing(!on);
 	update_view(on);
 }
 
