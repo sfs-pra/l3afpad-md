@@ -188,36 +188,39 @@ static const gchar *markdown_short_labels[][2] = {
 	{ "MdHeading1", "H1" }, { "MdHeading2", "H2" }, { "MdHeading3", "H3" },
 };
 
-/* Icon themes differ (PMaterial has no list icons, for one): the first icon the theme has is
- * used, else the text. */
+/* Toolbar icons: monochrome "-symbolic" ones, which GTK colors like the text of the theme. GTK
+ * looks in the user's theme, then in Adwaita (installed with GTK). The first name found is used,
+ * else the text, also drawn in the text color. "Aa" has no fitting icon anywhere. */
 static const gchar *markdown_icons[][4] = {
-	{ "MdLive", "format-text-rich", NULL, "Aa" },
+	{ "MdLive", NULL, NULL, "Aa" },
 	{ "MdOutline", "sidebar-show", "view-list", "☰" },
-	{ "MdSplit", "view-dual", "view-restore", "◫" },
+	{ "MdSplit", "view-dual", "view-paged", "◫" },
 	{ "MdBrowser", "web-browser", "applications-internet", "www" },
 	{ "MdBold", "format-text-bold", NULL, "B" },
 	{ "MdItalic", "format-text-italic", NULL, "I" },
 	{ "MdStrike", "format-text-strikethrough", NULL, "S" },
-	{ "MdLink", "insert-link", "emblem-symbolic-link", "link" },
-	{ "MdImage", "insert-image", "image-x-generic", "img" },
-	{ "MdBullet", "view-list-bullet", "format-list-unordered", "•" },
-	{ "MdNumbered", "view-list-ordered", "format-list-ordered", "1." },
-	{ "MdTask", "object-select", "emblem-default", "☑" },
+	{ "MdLink", "insert-link", NULL, "link" },
+	{ "MdImage", "image-x-generic", "insert-image", "img" },
+	{ "MdBullet", "view-list-bullet", NULL, "•" },
+	{ "MdNumbered", "view-list-ordered", NULL, "1." },
+	{ "MdTask", "checkbox-checked", "object-select", "☑" },
 	{ "MdQuote", "format-indent-more", NULL, "»" },
 	{ "MdNote", "dialog-information", NULL, "ℹ" },
+	{ "Emoji", "face-smile", NULL, "☺" },
 	{ "MdRule", "list-remove", NULL, "—" },
-	{ "MdTable", "x-office-spreadsheet", "format-justify-fill", "▦" },
+	{ "MdTable", "x-office-spreadsheet", "view-grid", "▦" },
 	{ "MdAlignTable", "format-justify-fill", "format-justify-left", "▤" },
-	{ "MdGotoHeading", "go-jump", "go-next", "§" },
+	{ "MdGotoHeading", "go-jump", NULL, "§" },
 };
 
-static gboolean has_icon(GtkIconTheme *theme, const gchar *name)
+/* `name` + "-symbolic" if the theme (or Adwaita behind it) has it, else NULL. */
+static gchar *symbolic_icon(const gchar *name)
 {
-	gchar *symbolic = g_strconcat(name, "-symbolic", NULL);
-	gboolean found = gtk_icon_theme_has_icon(theme, name) || gtk_icon_theme_has_icon(theme, symbolic);
+	gchar *symbolic = name ? g_strconcat(name, "-symbolic", NULL) : NULL;
 
-	g_free(symbolic);
-	return found;
+	if (symbolic && !gtk_icon_theme_has_icon(gtk_icon_theme_get_default(), symbolic))
+		g_clear_pointer(&symbolic, g_free);
+	return symbolic;
 }
 
 static GtkToggleActionEntry markdown_toggles[] =
@@ -471,17 +474,19 @@ GtkUIManager *create_menu_bar(GtkWidget *window)
 	}
 	for (guint i = 0; i < G_N_ELEMENTS(markdown_icons); i++) {
 		GtkAction *a = gtk_action_group_get_action(markdown_actions, markdown_icons[i][0]);
-		GtkIconTheme *theme = gtk_icon_theme_get_default();
-		if (has_icon(theme, markdown_icons[i][1]))
-			continue;
+		gchar *icon = symbolic_icon(markdown_icons[i][1]);
+
+		if (!a) /* Edit -> Insert Emoji */
+			a = gtk_action_group_get_action(actions, markdown_icons[i][0]);
+		if (!icon)
+			icon = symbolic_icon(markdown_icons[i][2]);
 		gtk_action_set_stock_id(a, NULL); /* the entries' "stock_id" is the icon name */
-		if (markdown_icons[i][2] && has_icon(theme, markdown_icons[i][2]))
-			gtk_action_set_icon_name(a, markdown_icons[i][2]);
-		else {
-			gtk_action_set_icon_name(a, NULL);
+		gtk_action_set_icon_name(a, icon);
+		if (!icon) {
 			gtk_action_set_short_label(a, markdown_icons[i][3]);
 			gtk_action_set_is_important(a, TRUE);
 		}
+		g_free(icon);
 	}
 	gtk_ui_manager_add_ui_from_string(ifactory, ui_info, -1, NULL);
 	{

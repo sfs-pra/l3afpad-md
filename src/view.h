@@ -30,4 +30,6 @@ void set_view_scroll(void);
 gint check_text_modification(void);
 GtkWidget *create_text_view(void);
 
+#define TEXT_PADDING 10 /* inner margin of the editor, left and top; tags with a left margin add it */
+
 #endif /* _VIEW_H */

@@ -393,7 +393,7 @@ static void create_tags(void)
 		g_snprintf(name, sizeof name, "live-hl%d", kind);
 		gtk_text_buffer_create_tag(buffer(), name, NULL);
 		g_snprintf(name, sizeof name, "live-indent%d", kind);
-		gtk_text_buffer_create_tag(buffer(), name, "left-margin", kind * 14, NULL);
+		gtk_text_buffer_create_tag(buffer(), name, "left-margin", TEXT_PADDING + kind * 14, NULL); /* replaces the view's */
 	}
 	/* not "invisible": GTK leaves invisible text out of gtk_text_buffer_get_text(), and so out of
 	 * the saved file; tiny and transparent instead, still there for saving, search and copying */

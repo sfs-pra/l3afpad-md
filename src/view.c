@@ -354,8 +354,9 @@ GtkWidget *create_text_view(void)
 	view = gtk_text_view_new();
 	buffer = gtk_text_view_get_buffer(GTK_TEXT_VIEW(view));
 
-//	gtk_text_view_set_left_margin(GTK_TEXT_VIEW(view), 1);
-//	gtk_text_view_set_right_margin(GTK_TEXT_VIEW(view), 1);
+	gtk_text_view_set_left_margin(GTK_TEXT_VIEW(view), TEXT_PADDING);
+	gtk_text_view_set_top_margin(GTK_TEXT_VIEW(view), TEXT_PADDING);
+	gtk_text_view_set_bottom_margin(GTK_TEXT_VIEW(view), TEXT_PADDING);
 
 	emoji_picker_attach(view);
 	g_signal_connect(G_OBJECT(view), "key-press-event",
