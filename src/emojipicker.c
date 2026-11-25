@@ -726,6 +726,11 @@ GtkWidget *emoji_picker_window_new(EmojiPickedFunc func, gpointer data)
 	gtk_style_context_add_provider_for_screen(gtk_widget_get_screen(window), GTK_STYLE_PROVIDER(css),
 		GTK_STYLE_PROVIDER_PRIORITY_FALLBACK);
 	g_object_unref(css);
+	/* a wide (maximized) window: more emoji per line, not wider gaps; and not as wide as all of
+	 * them in one line to begin with */
+	for (gint i = 0; i < N_SECTIONS; i++)
+		gtk_flow_box_set_max_children_per_line(GTK_FLOW_BOX(p->sec[i].flow), 100);
+	gtk_window_set_default_size(GTK_WINDOW(window), 420, 470);
 	p->func = func;
 	p->data = data;
 	g_object_set_data_full(G_OBJECT(window), "emoji-picker", p, (GDestroyNotify)picker_free);
