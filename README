@@ -87,6 +87,8 @@ Features
     - a pasted screenshot is saved as images/<document>-N.png, image
       files dropped on the text are inserted
     - Search -> Go to Heading (Shift+Ctrl+J)
+  * Help -> Quick Help (F1): tips (getting a PDF, the language menu, fonts...)
+    and the keyboard shortcuts
 
 Installation
 ============

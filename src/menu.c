@@ -55,7 +55,7 @@ static GtkActionEntry menu_items[] =
 	{ "McColors", NULL, N_("Midnight _Commander Colors"), NULL, NULL, NULL },
 	{ "AutoSaveChars", NULL, N_("Auto Save Chars..."), NULL, NULL, G_CALLBACK(on_option_auto_save_chars) },
 	{ "AutoSaveSeconds", NULL, N_("Auto Save Seconds..."), NULL, NULL, G_CALLBACK(on_option_auto_save_seconds) },
-	{ "Shortcuts", NULL, N_("_Keyboard Shortcuts"), "F1", NULL, G_CALLBACK(on_help_shortcuts) },
+	{ "Shortcuts", NULL, N_("_Quick Help"), "F1", NULL, G_CALLBACK(on_help_shortcuts) },
 	{ "About", "help-about", N_("_About"), NULL, NULL, G_CALLBACK(on_help_about) },
 };
 

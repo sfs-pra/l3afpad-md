@@ -497,11 +497,20 @@ void on_option_toggle_menubar(void)
 G_GNUC_END_IGNORE_DEPRECATIONS
 }
 
-/* Help -> Keyboard Shortcuts (F1): the keys, menus' and the ones no menu shows. Keys in "<...>"
+/* Help -> Quick Help (F1): tips, then the keys, menus' and the ones no menu shows. Keys in "<...>"
  * form are shown as GTK names them in the menus, the others are translated text. */
 void on_help_shortcuts(void)
 {
 	static const gchar *keys[][2] = {
+		{ NULL, N_("Tips") },
+		{ N_("Language"), N_("The menu at the right of the menu bar shows and changes the highlighting "
+			"language. For a new file pick Markdown there to get the Markdown menu and toolbar.") },
+		{ N_("PDF"), N_("Markdown: Open in the browser (Shift+Ctrl+B) and print to a PDF file there.") },
+		{ N_("HTML"), N_("From the command line: l3afpad --html FROM.md [TO.html]") },
+		{ N_("Fonts"), N_("View -> Font: the editor. View -> Markdown Font: formatted editing and the preview.") },
+		{ N_("Colors"), N_("View -> Midnight Commander Colors: mcedit's colors whatever the GTK theme.") },
+		{ N_("Spaces"), N_("Options -> Trim Trailing Spaces on Save.") },
+		{ N_("Changes"), N_("If another program changes the open file, a bar offers to reload it.") },
 		{ NULL, N_("Files") },
 		{ "<control>N", N_("New window") }, { "<control>O", N_("Open") }, { "<control>S", N_("Save") },
 		{ "<shift><control>S", N_("Save as") }, { "<control>W", N_("Close the file") },
@@ -533,7 +542,7 @@ void on_help_shortcuts(void)
 		{ N_("Ctrl+V"), N_("An image on the clipboard: saved next to the document and inserted") },
 		{ N_("Click"), N_("In the preview: the editor's cursor goes there") },
 	};
-	GtkWidget *dialog = gtk_dialog_new_with_buttons(_("Keyboard Shortcuts"), GTK_WINDOW(pub->mw->window),
+	GtkWidget *dialog = gtk_dialog_new_with_buttons(_("Quick Help"), GTK_WINDOW(pub->mw->window),
 		GTK_DIALOG_DESTROY_WITH_PARENT, _("_Close"), GTK_RESPONSE_CLOSE, NULL);
 	GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL), *grid = gtk_grid_new();
 	gint row = 0;
@@ -565,6 +574,7 @@ void on_help_shortcuts(void)
 			key = gtk_label_new(_(keys[i][0]));
 		what = gtk_label_new(_(keys[i][1]));
 		gtk_widget_set_halign(key, GTK_ALIGN_START);
+		gtk_widget_set_valign(key, GTK_ALIGN_START); /* beside the first line of a long text */
 		gtk_widget_set_halign(what, GTK_ALIGN_START);
 		gtk_label_set_line_wrap(GTK_LABEL(what), TRUE);
 		gtk_label_set_xalign(GTK_LABEL(what), 0);

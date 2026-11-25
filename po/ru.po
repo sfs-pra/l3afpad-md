@@ -153,8 +153,8 @@ msgid "Auto Save Seconds..."
 msgstr "Автосохранение по времени..."
 
 #: ../src/menu.c:58
-msgid "_Keyboard Shortcuts"
-msgstr "Сочетания _клавиш"
+msgid "_Quick Help"
+msgstr "Краткая _справка"
 
 #: ../src/menu.c:59
 msgid "_About"
@@ -605,8 +605,8 @@ msgid "In the preview: the editor's cursor goes there"
 msgstr "В просмотре: курсор редактора переходит туда"
 
 #: ../src/callback.c:493
-msgid "Keyboard Shortcuts"
-msgstr "Сочетания клавиш"
+msgid "Quick Help"
+msgstr "Краткая справка"
 
 #: ../src/callback.c:494
 msgid "_Close"
@@ -854,6 +854,51 @@ msgstr "Текст"
 
 msgid "_Trim Trailing Spaces on Save"
 msgstr "_Удалять пробелы в конце строк при сохранении"
+
+msgid "Tips"
+msgstr "Советы"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "The menu at the right of the menu bar shows and changes the highlighting language. For a new file pick Markdown there to get the Markdown menu and toolbar."
+msgstr "Меню справа в строке меню показывает и меняет язык подсветки. Для нового файла выберите там Markdown: появятся меню и панель Markdown."
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "Markdown: Open in the browser (Shift+Ctrl+B) and print to a PDF file there."
+msgstr "Markdown: «Открыть в браузере» (Shift+Ctrl+B), а там печать в файл PDF."
+
+msgid "HTML"
+msgstr "HTML"
+
+msgid "From the command line: l3afpad --html FROM.md [TO.html]"
+msgstr "Из командной строки: l3afpad --html ИЗ.md [В.html]"
+
+msgid "Fonts"
+msgstr "Шрифты"
+
+msgid "View -> Font: the editor. View -> Markdown Font: formatted editing and the preview."
+msgstr "Вид → Шрифт: редактор. Вид → Шрифт Markdown: оформленная правка и просмотр."
+
+msgid "Colors"
+msgstr "Цвета"
+
+msgid "View -> Midnight Commander Colors: mcedit's colors whatever the GTK theme."
+msgstr "Вид → Цвета Midnight Commander: цвета mcedit при любой теме GTK."
+
+msgid "Spaces"
+msgstr "Пробелы"
+
+msgid "Options -> Trim Trailing Spaces on Save."
+msgstr "Параметры → Удалять пробелы в конце строк при сохранении."
+
+msgid "Changes"
+msgstr "Изменения"
+
+msgid "If another program changes the open file, a bar offers to reload it."
+msgstr "Если файл изменила другая программа, появится полоса с предложением перечитать его."
 
 #~ msgid "_Preview"
 #~ msgstr "_Просмотр"
