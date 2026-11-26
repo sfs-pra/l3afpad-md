@@ -497,12 +497,59 @@ void on_option_toggle_menubar(void)
 G_GNUC_END_IGNORE_DEPRECATIONS
 }
 
-/* Help -> Quick Help (F1): tips, then the keys, menus' and the ones no menu shows. Keys in "<...>"
- * form are shown as GTK names them in the menus, the others are translated text. */
+/* A page of Quick Help: rows of a key (or a topic) and what it does; { NULL, title } starts a
+ * section. Keys in "<...>" form are shown as GTK names them in the menus, the others are
+ * translated text. */
+static GtkWidget *help_page(const gchar *(*keys)[2], guint n)
+{
+	GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL), *grid = gtk_grid_new();
+	gint row = 0;
+
+	gtk_grid_set_column_spacing(GTK_GRID(grid), 18);
+	gtk_grid_set_row_spacing(GTK_GRID(grid), 3);
+	gtk_container_set_border_width(GTK_CONTAINER(grid), 12);
+	for (guint i = 0; i < n; i++) {
+		GtkWidget *key, *what;
+		if (!keys[i][0]) { /* a section */
+			gchar *markup = g_markup_printf_escaped("<b>%s</b>", _(keys[i][1]));
+			what = gtk_label_new(NULL);
+			gtk_label_set_markup(GTK_LABEL(what), markup);
+			gtk_widget_set_halign(what, GTK_ALIGN_START);
+			gtk_widget_set_margin_top(what, row ? 10 : 0);
+			gtk_grid_attach(GTK_GRID(grid), what, 0, row++, 2, 1);
+			g_free(markup);
+			continue;
+		}
+		if (keys[i][0][0] == '<') {
+			guint keyval;
+			GdkModifierType mods;
+			gchar *label;
+			gtk_accelerator_parse(keys[i][0], &keyval, &mods);
+			label = gtk_accelerator_get_label(keyval, mods);
+			key = gtk_label_new(label);
+			g_free(label);
+		} else
+			key = gtk_label_new(_(keys[i][0]));
+		what = gtk_label_new(_(keys[i][1]));
+		gtk_widget_set_halign(key, GTK_ALIGN_START);
+		gtk_widget_set_valign(key, GTK_ALIGN_START); /* beside the first line of a long text */
+		gtk_widget_set_halign(what, GTK_ALIGN_START);
+		gtk_label_set_line_wrap(GTK_LABEL(what), TRUE);
+		gtk_label_set_xalign(GTK_LABEL(what), 0);
+		gtk_grid_attach(GTK_GRID(grid), key, 0, row, 1, 1);
+		gtk_grid_attach(GTK_GRID(grid), what, 1, row++, 1, 1);
+	}
+	gtk_container_add(GTK_CONTAINER(sw), grid);
+	gtk_widget_set_vexpand(sw, TRUE);
+	return sw;
+}
+
+/* Help -> Quick Help (F1): the keys, menus' and the ones no menu shows, and tips, on two tabs.
+ * Not modal: it can stay open beside the editor; F1 again brings it up. */
 void on_help_shortcuts(void)
 {
-	static const gchar *keys[][2] = {
-		{ NULL, N_("Tips") },
+	static GtkWidget *dialog;
+	static const gchar *tips[][2] = {
 		{ N_("Language"), N_("The menu at the right of the menu bar shows and changes the highlighting "
 			"language. For a new file pick Markdown there to get the Markdown menu and toolbar.") },
 		{ N_("PDF"), N_("Markdown: Open in the browser (Shift+Ctrl+B) and print to a PDF file there.") },
@@ -514,6 +561,11 @@ void on_help_shortcuts(void)
 		{ N_("Emoji"), N_("Ctrl+.: the hand by the search sets the skin tone, a right click on an emoji "
 			"its own; Ctrl+wheel or the buttons by the search change the size; Ω at the bottom: arrows, "
 			"math, Greek letters, currencies and other symbols. Search in English works too.") },
+		{ N_("Copied text"), N_("Edit -> Paste as Markdown (Shift+Ctrl+V): a piece of a web page or of a "
+			"LibreOffice, Word or Google Docs document comes in as Markdown, with its headings, bold, "
+			"italic, links, lists and tables. Without such text on the clipboard, a plain paste.") },
+	};
+	static const gchar *keys[][2] = {
 		{ NULL, N_("Files") },
 		{ "<control>N", N_("New window") }, { "<control>O", N_("Open") }, { "<control>S", N_("Save") },
 		{ "<shift><control>S", N_("Save as") }, { "<control>W", N_("Close the file") },
@@ -552,52 +604,22 @@ void on_help_shortcuts(void)
 		{ N_("Ctrl+V"), N_("An image on the clipboard: saved next to the document and inserted") },
 		{ N_("Click"), N_("In the preview: the editor's cursor goes there") },
 	};
-	GtkWidget *dialog = gtk_dialog_new_with_buttons(_("Quick Help"), GTK_WINDOW(pub->mw->window),
-		GTK_DIALOG_DESTROY_WITH_PARENT, _("_Close"), GTK_RESPONSE_CLOSE, NULL);
-	GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL), *grid = gtk_grid_new();
-	gint row = 0;
+	GtkWidget *notebook;
 
-	gtk_grid_set_column_spacing(GTK_GRID(grid), 18);
-	gtk_grid_set_row_spacing(GTK_GRID(grid), 3);
-	gtk_container_set_border_width(GTK_CONTAINER(grid), 12);
-	for (guint i = 0; i < G_N_ELEMENTS(keys); i++) {
-		GtkWidget *key, *what;
-		if (!keys[i][0]) { /* a section */
-			gchar *markup = g_markup_printf_escaped("<b>%s</b>", _(keys[i][1]));
-			what = gtk_label_new(NULL);
-			gtk_label_set_markup(GTK_LABEL(what), markup);
-			gtk_widget_set_halign(what, GTK_ALIGN_START);
-			gtk_widget_set_margin_top(what, row ? 10 : 0);
-			gtk_grid_attach(GTK_GRID(grid), what, 0, row++, 2, 1);
-			g_free(markup);
-			continue;
-		}
-		if (keys[i][0][0] == '<') {
-			guint keyval;
-			GdkModifierType mods;
-			gchar *label;
-			gtk_accelerator_parse(keys[i][0], &keyval, &mods);
-			label = gtk_accelerator_get_label(keyval, mods);
-			key = gtk_label_new(label);
-			g_free(label);
-		} else
-			key = gtk_label_new(_(keys[i][0]));
-		what = gtk_label_new(_(keys[i][1]));
-		gtk_widget_set_halign(key, GTK_ALIGN_START);
-		gtk_widget_set_valign(key, GTK_ALIGN_START); /* beside the first line of a long text */
-		gtk_widget_set_halign(what, GTK_ALIGN_START);
-		gtk_label_set_line_wrap(GTK_LABEL(what), TRUE);
-		gtk_label_set_xalign(GTK_LABEL(what), 0);
-		gtk_grid_attach(GTK_GRID(grid), key, 0, row, 1, 1);
-		gtk_grid_attach(GTK_GRID(grid), what, 1, row++, 1, 1);
+	if (dialog) {
+		gtk_window_present(GTK_WINDOW(dialog));
+		return;
 	}
-	gtk_container_add(GTK_CONTAINER(sw), grid);
-	gtk_widget_set_vexpand(sw, TRUE);
-	gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(dialog))), sw);
+	dialog = gtk_dialog_new_with_buttons(_("Quick Help"), GTK_WINDOW(pub->mw->window),
+		GTK_DIALOG_DESTROY_WITH_PARENT, _("_Close"), GTK_RESPONSE_CLOSE, NULL);
+	notebook = gtk_notebook_new();
+	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), help_page(keys, G_N_ELEMENTS(keys)), gtk_label_new(_("Keys")));
+	gtk_notebook_append_page(GTK_NOTEBOOK(notebook), help_page(tips, G_N_ELEMENTS(tips)), gtk_label_new(_("Tips")));
+	gtk_container_add(GTK_CONTAINER(gtk_dialog_get_content_area(GTK_DIALOG(dialog))), notebook);
 	gtk_window_set_default_size(GTK_WINDOW(dialog), 560, 520);
+	g_signal_connect(dialog, "response", G_CALLBACK(gtk_widget_destroy), NULL);
+	g_signal_connect(dialog, "destroy", G_CALLBACK(gtk_widget_destroyed), &dialog);
 	gtk_widget_show_all(dialog);
-	gtk_dialog_run(GTK_DIALOG(dialog));
-	gtk_widget_destroy(dialog);
 }
 
 void on_help_about(void)

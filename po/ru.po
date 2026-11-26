@@ -969,6 +969,15 @@ msgstr "Вставить как _Markdown"
 msgid "Paste what was copied from a browser, LibreOffice, Word or Google Docs as Markdown"
 msgstr "Вставить скопированное из браузера, LibreOffice, Word или Google Docs как Markdown"
 
+msgid "Keys"
+msgstr "Клавиши"
+
+msgid "Copied text"
+msgstr "Скопированное"
+
+msgid "Edit -> Paste as Markdown (Shift+Ctrl+V): a piece of a web page or of a LibreOffice, Word or Google Docs document comes in as Markdown, with its headings, bold, italic, links, lists and tables. Without such text on the clipboard, a plain paste."
+msgstr "Правка -> Вставить как Markdown (Shift+Ctrl+V): кусок веб-страницы или документа LibreOffice, Word или Google Docs вставляется как Markdown, с заголовками, жирным, курсивом, ссылками, списками и таблицами. Если такого текста в буфере нет, вставляется обычный текст."
+
 #~ msgid "Fo_rmat"
 #~ msgstr "Фор_мат"
 
