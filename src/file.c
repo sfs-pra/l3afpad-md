@@ -135,12 +135,17 @@ gint file_open_real(GtkWidget *view, FileInfo *fi)
 		charset = fi->charset;
 	else {
 #ifdef ENABLE_CHARDETECT
-		uchardet_t det = uchardet_new();
-		uchardet_reset(det);
-		uchardet_handle_data(det, contents, strlen(contents));
-		uchardet_data_end(det);
-		charset = g_strdup(check_cyrillic_charset(contents, uchardet_get_charset(det)));
-		uchardet_delete(det);
+		/* valid UTF-8 is UTF-8: uchardet takes mostly ASCII text with an emoji for WINDOWS-1252 */
+		if (g_utf8_validate(contents, -1, NULL))
+			charset = g_strdup("UTF-8");
+		else {
+			uchardet_t det = uchardet_new();
+			uchardet_reset(det);
+			uchardet_handle_data(det, contents, strlen(contents));
+			uchardet_data_end(det);
+			charset = g_strdup(check_cyrillic_charset(contents, uchardet_get_charset(det)));
+			uchardet_delete(det);
+		}
 #else
 		charset = detect_charset(contents);
 #endif
