@@ -110,8 +110,10 @@ Features
       --html, as in the editor (light and dark); a block without a
       language that starts with a "$ " prompt is a shell session: the
       commands highlighted, their output plain
-  * Help -> Quick Help (F1): tips (getting a PDF, the language menu, fonts...)
-    and the keyboard shortcuts
+  * Help -> Quick Help (F1): Keys and Tips tabs (getting a PDF, the
+    language menu, fonts...); not modal, it can stay open beside the editor
+
+What changed since l3afpad-bud: CHANGELOG.md (in Russian: CHANGELOG.ru.md)
 
 Installation
 ============
@@ -120,6 +122,7 @@ L3afpad requires:
 * GTK+-3.x.x libraries
 * ncurses library
 * uchardet library (libuchardet-dev)
+* libxml2 (Edit -> Paste as Markdown)
 
 and for building also:
 * automake
