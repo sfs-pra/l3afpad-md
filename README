@@ -1,4 +1,13 @@
-# MAINTAINED AT https://git.budlabs.xyz/bud/l3afpad-bud
+l3afpad-md: https://github.com/sfs-pra/l3afpad-md
+
+This fork of l3afpad (https://github.com/macpczone/l3afpad) adds Markdown
+editing (formatted editing, preview, split view, HTML export, Paste as
+Markdown), syntax highlighting, an emoji chooser and more; see CHANGELOG.md
+(in Russian: CHANGELOG.ru.md). The program is still called l3afpad.
+
+Форк l3afpad с Markdown (оформленная правка, просмотр, экспорт в HTML,
+вставка как Markdown), подсветкой синтаксиса, выбором эмодзи и другим;
+изменения: CHANGELOG.ru.md.
 
 ---
 
