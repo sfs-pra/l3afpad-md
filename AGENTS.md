@@ -261,4 +261,4 @@ All persisted in `~/.config/l3afpad/l3afpadrc`.
 - [Leafpad (ancestor)](http://tarot.freeshell.org/leafpad/)
 - [GTK3 GtkTextView docs](https://docs.gtk.org/gtk3/class.TextView.html)
 - [GtkUIManager docs](https://docs.gtk.org/gtk3/class.UIManager.html)
-- [Auto-save design](README#auto-save)
+- [Auto-save design](README.md#auto-save)
