@@ -10,7 +10,15 @@ highlighting, an emoji chooser and more; see [CHANGELOG.md](CHANGELOG.md) (in Ru
 Форк l3afpad с Markdown (оформленная правка, просмотр, экспорт в HTML, вставка как Markdown),
 подсветкой синтаксиса, выбором эмодзи и другим; изменения: [CHANGELOG.ru.md](CHANGELOG.ru.md).
 
-Arch Linux: AUR package `l3afpad-md`.
+Arch Linux: AUR package `l3afpad-md-git`.
+
+Formatted editing beside the preview (Shift+Ctrl+D):
+
+![Formatted editing and Split View](screenshots/split-view.png)
+
+The emoji chooser (Ctrl+.):
+
+![Emoji chooser](screenshots/emoji-chooser.png)
 
 ---
 
