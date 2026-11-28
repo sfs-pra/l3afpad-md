@@ -82,3 +82,5 @@ Changes of this branch (`syntax-highlight`) since l3afpad-bud commit `e4aff97` (
 - Auto save on lost focus saved when the "Save changes?" dialog took the focus, so "No" still
   kept the changes.
 - The auto save dialogs showed "_OK" literally.
+- A UTF-8 file of mostly ASCII text with an emoji opened as WINDOWS-1252 (uchardet's guess), the
+  emoji garbled; valid UTF-8 now opens as UTF-8.
